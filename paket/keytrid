@@ -1,0 +1,30 @@
+#!/bin/sh
+# Starts Keytrid. PySide6 comes from the system packages or, where a distribution has none
+# (Ubuntu 24.04, Linux Mint), from the environment that setup-venv created during installation.
+APP=/usr/share/keytrid
+VENV=/opt/keytrid/venv
+CHECK='import importlib.util, sys
+sys.exit(any(importlib.util.find_spec(m) is None for m in ("PySide6", "evdev")))'
+
+for py in "$VENV/bin/python" /usr/bin/python3; do
+    if [ -x "$py" ] && "$py" -c "$CHECK" 2>/dev/null; then
+        exec "$py" "$APP" "$@"
+    fi
+done
+
+setup=/usr/libexec/keytrid/setup-venv
+case "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in
+    de*) message="Keytrid: Die Python-Module PySide6 oder evdev fehlen." todo="Bitte einmal im Terminal ausführen:" ;;
+    *) message="Keytrid: The Python modules PySide6 or evdev are missing." todo="Please run this once in a terminal:" ;;
+esac
+[ ! -x "$setup" ] || message="$message
+$todo  sudo $setup"
+echo "$message" >&2
+if [ ! -t 2 ]; then
+    if command -v zenity >/dev/null 2>&1; then
+        zenity --error --title=Keytrid --text="$message"
+    elif command -v kdialog >/dev/null 2>&1; then
+        kdialog --title Keytrid --error "$message"
+    fi
+fi
+exit 1

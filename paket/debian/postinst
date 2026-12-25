@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    if command -v py3compile >/dev/null 2>&1; then
+        py3compile -p keytrid /usr/share/keytrid || true
+    fi
+    # Without internet the configuration still finishes, a half-installed package would block apt.
+    # The launcher then says what to do.
+    /usr/libexec/keytrid/setup-venv || echo "Keytrid starts after:  sudo /usr/libexec/keytrid/setup-venv" >&2
+    /usr/libexec/keytrid/refresh-menus || true
+    # Custom buttons and macros need uinput. From the next start on modules-load.d takes care of it.
+    modprobe -q uinput 2>/dev/null || true
+    # Devices that are already plugged in get the new rights right away.
+    if [ -d /run/udev ] && command -v udevadm >/dev/null 2>&1; then
+        udevadm control --reload-rules || true
+        udevadm trigger --action=change --subsystem-match=hidraw --subsystem-match=misc --subsystem-match=hid || true
+    fi
+fi
+exit 0

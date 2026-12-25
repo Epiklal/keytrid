@@ -1,0 +1,50 @@
+# Builds and tests the packages on every push. For a tag such as v0.9.0 they are attached to
+# a GitHub release, from where https://epiklal.github.io/apt picks up the .deb.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./build-deb.sh "$([ "$GITHUB_REF_TYPE" = tag ] && echo "${GITHUB_REF_NAME#v}" || true)"
+      - run: sudo apt-get update && sudo apt-get install -y ./dist/*.deb desktop-file-utils appstream
+      - run: desktop-file-validate /usr/share/applications/keytrid.desktop
+      - run: appstreamcli validate --no-net /usr/share/metainfo/io.github.epiklal.keytrid.metainfo.xml
+      - run: paket/starttest.sh
+      - run: sudo apt-get purge -y keytrid && test ! -e /usr/share/keytrid && test ! -e /opt/keytrid
+      - uses: actions/upload-artifact@v4
+        with: {name: keytrid-deb, path: dist/*.deb, if-no-files-found: error}
+
+  rpm:
+    runs-on: ubuntu-24.04
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf -y -q install rpm-build python3 systemd-rpm-macros
+      - run: ./build-rpm.sh "$([ "$GITHUB_REF_TYPE" = tag ] && echo "${GITHUB_REF_NAME#v}" || true)"
+      - run: dnf -y -q install ./dist/*.noarch.rpm
+      - run: paket/starttest.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: keytrid-rpm, path: dist/*.rpm, if-no-files-found: error}
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [deb, rpm]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: keytrid-*, path: dist, merge-multiple: true}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "Keytrid ${GITHUB_REF_NAME#v}" --generate-notes

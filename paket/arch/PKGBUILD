@@ -1,0 +1,21 @@
+# Maintainer: Epiklal <https://github.com/Epiklal>
+# Built from the checkout:  cd paket/arch && makepkg -si
+pkgname=keytrid
+pkgver=0.9.0
+pkgrel=1
+pkgdesc="Set up Logitech mice, keyboards, headsets and steering wheels"
+arch=('any')
+url="https://github.com/Epiklal/keytrid"
+license=('GPL-3.0-or-later')
+depends=('python>=3.10' 'pyside6>=6.6' 'python-evdev' 'ttf-font')
+optdepends=('libnotify: messages outside KDE Plasma'
+            'polkit: setting up access to devices from within the app'
+            'qt6-wayland: native rendering on Wayland')
+install=keytrid.install
+
+package() {
+    cd "$startdir/../.."
+    sh paket/dateien.sh "$pkgdir" /usr/lib/keytrid
+    python -m compileall -q -d /usr/share/keytrid "$pkgdir/usr/share/keytrid"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/keytrid/README.md"
+}

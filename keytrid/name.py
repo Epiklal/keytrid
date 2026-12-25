@@ -1,0 +1,4 @@
+"""Name der App, an einer Stelle."""
+NAME = "Keytrid"
+KENNUNG = "keytrid"  # Paket, Befehl, Symbol und Ordner
+VERSION = "0.9.0"

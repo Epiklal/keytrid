@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.epiklal.keytrid</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Keytrid</name>
+  <summary>Set up Logitech mice, keyboards, headsets and wheels</summary>
+  <summary xml:lang="de">Mäuse, Tastaturen, Headsets und Lenkräder von Logitech einstellen</summary>
+  <developer id="io.github.epiklal"><name>Epiklal</name></developer>
+  <description>
+    <p>Keytrid changes the lighting, buttons, DPI steps, equalizer and steering range of Logitech devices. It talks to them directly and needs no account.</p>
+    <p xml:lang="de">Keytrid ändert Licht, Tasten, DPI-Stufen, Equalizer und Lenkwinkel von Logitech-Geräten. Es spricht direkt mit ihnen und braucht kein Konto.</p>
+    <ul>
+      <li>Keyboard effects from a kit or from your own Python code</li>
+      <li xml:lang="de">Tastatureffekte aus dem Baukasten oder mit eigenem Python-Code</li>
+      <li>Profiles that switch on when a game starts</li>
+      <li xml:lang="de">Profile, die beim Start eines Spiels angehen</li>
+      <li>Recording macros and putting them on keys, mouse buttons and wheel buttons</li>
+      <li xml:lang="de">Makros aufnehmen und auf Tasten von Tastatur, Maus und Lenkrad legen</li>
+      <li>Writing profiles to the memory of mice and keyboards, with a backup first</li>
+      <li xml:lang="de">Profile in den Speicher von Maus und Tastatur schreiben, vorher mit Sicherung</li>
+    </ul>
+    <p>This project is not affiliated with Logitech.</p>
+    <p xml:lang="de">Das Projekt hat nichts mit der Firma Logitech zu tun.</p>
+  </description>
+  <launchable type="desktop-id">keytrid.desktop</launchable>
+  <icon type="stock">keytrid</icon>
+  <categories>
+    <category>Settings</category>
+    <category>HardwareSettings</category>
+  </categories>
+  <url type="homepage">https://github.com/Epiklal/keytrid</url>
+  <url type="bugtracker">https://github.com/Epiklal/keytrid/issues</url>
+  <screenshots>
+    <screenshot type="default"><image>https://raw.githubusercontent.com/Epiklal/keytrid/main/docs/overview.png</image></screenshot>
+    <screenshot><image>https://raw.githubusercontent.com/Epiklal/keytrid/main/docs/effects.png</image></screenshot>
+    <screenshot><image>https://raw.githubusercontent.com/Epiklal/keytrid/main/docs/wheel.png</image></screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.9.0" date="2026-12-25"/>
+  </releases>
+</component>

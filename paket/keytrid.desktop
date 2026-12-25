@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Keytrid
+GenericName=Device Settings
+GenericName[de]=Geräteeinstellungen
+Comment=Set up Logitech mice, keyboards, headsets and steering wheels
+Comment[de]=Mäuse, Tastaturen, Headsets und Lenkräder von Logitech einstellen
+Exec=keytrid
+Icon=keytrid
+Terminal=false
+Categories=Settings;HardwareSettings;Qt;
+Keywords=Logitech;G HUB;mouse;keyboard;headset;steering wheel;RGB;DPI;macro;lighting;
+Keywords[de]=Logitech;G HUB;Maus;Tastatur;Headset;Lenkrad;RGB;DPI;Makro;Licht;Beleuchtung;
+StartupNotify=true
+StartupWMClass=keytrid
+Actions=effects;
+
+[Desktop Action effects]
+Name=Effects
+Name[de]=Effekte
+Exec=keytrid --effekte

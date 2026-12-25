@@ -1,0 +1,16 @@
+post_install() {
+    /usr/lib/keytrid/refresh-menus >/dev/null 2>&1 || true
+    modprobe -q uinput 2>/dev/null || true
+    if [ -d /run/udev ]; then
+        udevadm control --reload-rules || true
+        udevadm trigger --action=change --subsystem-match=hidraw --subsystem-match=misc --subsystem-match=hid || true
+    fi
+}
+
+post_upgrade() {
+    post_install
+}
+
+post_remove() {
+    rm -f /etc/udev/rules.d/70-keytrid.rules /etc/udev/rules.d/70-keytrid-tippen.rules /etc/modules-load.d/keytrid.conf
+}

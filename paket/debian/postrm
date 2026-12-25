@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+case "$1" in
+    remove|purge)
+        # The environment that setup-venv created
+        rm -rf /opt/keytrid
+        # What the app set up itself after asking
+        rm -f /etc/udev/rules.d/70-keytrid.rules /etc/udev/rules.d/70-keytrid-tippen.rules /etc/modules-load.d/keytrid.conf
+        if [ -d /run/udev ] && command -v udevadm >/dev/null 2>&1; then
+            udevadm control --reload-rules || true
+        fi
+        ;;
+esac
+exit 0
