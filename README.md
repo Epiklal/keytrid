@@ -1,7 +1,7 @@
 # Keytrid
 
-Keytrid sets up Logitech mice, keyboards, headsets and steering wheels on Linux: lighting, buttons, DPI steps, macros, equalizer and steering range.
-It runs on Wayland and X11, in English and German.
+Keytrid sets up Logitech mice, keyboards, headsets and steering wheels on Linux and Windows: lighting, buttons, DPI steps, macros, equalizer and steering range.
+It runs on Wayland, X11 and Windows 10 or 11, in English and German.
 
 *[Deutsche Fassung](README.de.md)*
 
@@ -28,7 +28,8 @@ before it writes and reads the result back.
 
 ## Tested devices
 
-I have tested Keytrid on a G502 Lightspeed, a G915, a G935 and a G25.
+I have tested Keytrid on a G502 Lightspeed, a G915, a G935 and a G25, all of them on Linux. The Windows version is new. So far it has only run in Wine, with the
+G502, G915 and G935 answering queries and a simulated steering wheel.
 
 Other devices are detected by the features they report over HID++ 2.0, so many of them should work, but I could only check them with simulated devices. The
 steering range and force of wheels come from the kernel driver `hid-logitech`. Damping, spring and friction need
@@ -55,13 +56,29 @@ git clone https://github.com/Epiklal/keytrid.git
 cd keytrid/paket/arch && makepkg -si
 ```
 
+**Windows 10 and 11.** Download `Keytrid-VERSION-setup.exe` from the [releases](https://github.com/Epiklal/keytrid/releases/latest) and run it. It installs for your
+user only and needs no administrator rights. The file is not signed, so Windows shows a warning the first time. *More info* and *Run anyway* start it.
+
 **Anything else.** Install Python 3.10 or newer, PySide6 and python-evdev with your package manager, then run `./install.sh` from a checkout. It installs
 for your user only. `./install.sh --remove` takes it away again.
 
 On GNOME there is no tray icon unless you have the AppIndicator extension. Keytrid still runs in the background after you close the window. Start it again to get
 the window back, or quit it in the settings.
 
+## What is different on Windows
+
+Quit G HUB before you use Keytrid. Both set up the same devices and overwrite each other. Keytrid shows a notice when G HUB is running.
+
+Keys and macros go through `SendInput`. Some games with anti-cheat ignore them, and a window that runs as administrator does not receive them.
+
+Keytrid sets the steering range and centering of a wheel itself. It also switches a G25, G27, G29, Driving Force GT or Driving Force Pro out of its 200 degree
+mode when Windows has no driver for it. Force feedback in games still needs Logitech's driver. Three things are missing because they rely on the Linux driver:
+moving the center, the help for the reverse gear of the G25, and the sliders for damping, spring and friction.
+
 ## Permissions
+
+This section is about Linux. Windows needs no setup.
+
 
 The packages load the `uinput` module at boot and install a udev rule for the logged-in user. The rule opens the control channel of Logitech devices, `/dev/uinput` for custom buttons and macros, and the
 wheel settings in `/sys`. With `./install.sh` the app offers to set this up when it finds a locked device.
@@ -98,6 +115,8 @@ while Keytrid is not in control.
 | `~/.config/keytrid/config.json` | profiles, macros, settings |
 | `~/.config/keytrid/effekte/` | your effects, one file each |
 | `~/.config/keytrid/sicherung/` | backups of the device memory |
+
+On Windows the folder is `%APPDATA%\Keytrid`.
 
 The source code is written in German, including names and comments.
 

@@ -1,9 +1,10 @@
-"""Start: python3 -m keytrid [--versteckt | --effekte | --version]"""
+"""Start: python3 -m keytrid [--versteckt | --effekte | --beenden | --version]"""
 import logging
 import os
 import shutil
 import signal
 import socket
+import subprocess
 import sys
 
 from PySide6.QtCore import QSocketNotifier
@@ -11,13 +12,19 @@ from PySide6.QtWidgets import QApplication
 
 from .konfig import Konfig
 from .name import KENNUNG, NAME, VERSION
+from .system import WINDOWS, selbst
 from .zentrale import Zentrale
+
+if WINDOWS:
+    from .windows import anzeige, autostart, instanz
 
 SOCKEL = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"), f"{KENNUNG}.sock")
 
 
 def laeuft_schon(nachricht):
     """Holt eine laufende Instanz nach vorn. Wahr, wenn es eine gibt."""
+    if WINDOWS:
+        return instanz.rufen(nachricht)
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(1)
     try:
@@ -47,10 +54,16 @@ def main():
         print(NAME, VERSION)
         return 0
     logging.basicConfig(level=os.environ.get("APP_LOG", "WARNING"), format="%(levelname)s %(message)s")
+    if "--beenden" in sys.argv:
+        if laeuft_schon(b"beenden") and WINDOWS:
+            instanz.warten()  # Der Installer tauscht danach die Dateien aus.
+        return 0
     versteckt = "--versteckt" in sys.argv
     effekte = "--effekte" in sys.argv
     if laeuft_schon(b"-" if versteckt else b"effekte" if effekte else b"zeigen"):
         return 0
+    if WINDOWS:
+        anzeige.anmelden()
     app = QApplication([KENNUNG])  # Unter X11 wird daraus die Fensterklasse, an der das Menü die App erkennt.
     app.setApplicationName(KENNUNG)
     app.setApplicationDisplayName(NAME)
@@ -64,10 +77,18 @@ def main():
     app.setWindowIcon(app_symbol())
 
     zentrale = Zentrale(konfig)
-    start = shutil.which(KENNUNG) or os.path.expanduser(f"~/.local/bin/{KENNUNG}")
+    start = autostart.befehl() if WINDOWS else shutil.which(KENNUNG) or os.path.expanduser(f"~/.local/bin/{KENNUNG}")
     fenster = Fenster(konfig, zentrale, start)
 
-    server = lauschen()
+    def wunsch(text):
+        if text == b"beenden":
+            app.quit()
+        if text == b"effekte":
+            fenster.zeigen("effekte")
+        if text in (b"zeigen", b"effekte"):
+            fenster.vorholen()
+
+    server = instanz.Server(wunsch) if WINDOWS else lauschen()
 
     def besuch():
         try:
@@ -77,24 +98,22 @@ def main():
         with c:
             c.settimeout(1)
             try:
-                wunsch = c.recv(16)
-                if wunsch == b"effekte":
-                    fenster.zeigen("effekte")
-                if wunsch in (b"zeigen", b"effekte"):
-                    fenster.vorholen()
+                wunsch(c.recv(16))
             except OSError:
                 pass
 
-    horcher = QSocketNotifier(server.fileno(), QSocketNotifier.Type.Read)
-    horcher.activated.connect(besuch)
+    if not WINDOWS:
+        horcher = QSocketNotifier(server.fileno(), QSocketNotifier.Type.Read)
+        horcher.activated.connect(besuch)
 
     # Python verarbeitet Signale nur zwischen zwei Bytecodes. Das Socketpaar weckt Qt dafür auf.
     a, b = socket.socketpair()
     a.setblocking(False)
     b.setblocking(False)
     signal.set_wakeup_fd(b.fileno())
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(s, lambda *_: app.quit())
+    for name in ("SIGTERM", "SIGINT", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: app.quit())
     wecker = QSocketNotifier(a.fileno(), QSocketNotifier.Type.Read)
     wecker.activated.connect(lambda: a.recv(64))
 
@@ -108,9 +127,11 @@ def main():
     zentrale.ende()
     konfig.speichern()
     server.close()
-    if os.path.exists(SOCKEL):
+    if not WINDOWS and os.path.exists(SOCKEL):
         os.unlink(SOCKEL)
-    if fenster.neustart:
+    if fenster.neustart and WINDOWS:
+        subprocess.Popen(selbst(), env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+    elif fenster.neustart:
         # So wie gestartet, aber sichtbar
         os.execv(sys.executable, [sys.executable, *(a for a in sys.orig_argv[1:] if a not in ("--versteckt", "--effekte"))])
     return code

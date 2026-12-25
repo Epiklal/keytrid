@@ -1,4 +1,4 @@
-"""Einstellungen als JSON unter ~/.config, im Ordner der App."""
+"""Einstellungen als JSON im Ordner der App, unter ~/.config oder %APPDATA%."""
 import copy
 import json
 import os
@@ -6,8 +6,9 @@ import tempfile
 
 from .name import KENNUNG, NAME
 from .sprache import tr
+from .system import WINDOWS, einstellungsordner
 
-ORDNER = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), KENNUNG)
+ORDNER = einstellungsordner()
 DATEI = os.path.join(ORDNER, "config.json")
 AUTOSTART = os.path.join(os.path.dirname(ORDNER), "autostart", f"{KENNUNG}.desktop")
 
@@ -164,10 +165,17 @@ class Konfig:
 
 
 def autostart():
+    if WINDOWS:
+        from .windows import autostart as eintrag
+        return eintrag.an()
     return os.path.exists(AUTOSTART)
 
 
 def autostart_setzen(an, befehl):
+    if WINDOWS:
+        from .windows import autostart as eintrag
+        eintrag.setzen(an, befehl)
+        return
     if not an:
         if os.path.exists(AUTOSTART):
             os.remove(AUTOSTART)

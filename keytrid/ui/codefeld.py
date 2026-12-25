@@ -57,11 +57,11 @@ class Codefeld(QPlainTextEdit):
 
     def __init__(self):
         super().__init__()
-        schrift = QFont("Hack")
+        schrift = QFont(stil.SCHRIFT_CODE)
         schrift.setStyleHint(QFont.StyleHint.Monospace)
         schrift.setPixelSize(13)
         self.setFont(schrift)
-        stil.faerben(self, lambda: f"QPlainTextEdit {{ font-family: Hack, monospace; font-size: 13px; background: {FELD}; color: #ececee;"
+        stil.faerben(self, lambda: f"QPlainTextEdit {{ font-family: {stil.SCHRIFT_CODE}, monospace; font-size: 13px; background: {FELD}; color: #ececee;"
                      f" border: 1px solid {stil.LINIE.name()}; border-radius: 8px; selection-background-color: #3b4a63; selection-color: #ececee; }}"
                      f" QPlainTextEdit:focus {{ border-color: {stil.MATT.name()}; }}")
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)

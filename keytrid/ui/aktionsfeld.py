@@ -15,6 +15,7 @@ from .. import aktionen
 from . import stil
 from .elemente import Klappliste, beschriftung, knopf, leeren
 from ..sprache import tr
+from ..system import WINDOWS
 
 FUER_MAUS = [a for a, _ in aktionen.AKTIONEN]
 FUER_LENKRAD = [a for a in FUER_MAUS if a not in ("aus", "scroll_links", "scroll_rechts")]
@@ -23,6 +24,9 @@ FUER_GTASTEN = [a for a in FUER_MAUS if a not in ("standard", "scroll_links", "s
 
 def programme():
     """Installierte Programme als (Name, Befehl)."""
+    if WINDOWS:
+        from ..windows import programme as startmenue
+        return startmenue.alle()
     ordner = [os.path.expanduser("~/.local/share")] + (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
     gefunden = {}
     for o in ordner:
@@ -122,7 +126,10 @@ class Aufnahme(QPushButton):
     def keyPressEvent(self, ereignis):
         if not self._laeuft:
             return super().keyPressEvent(ereignis)
-        code = aktionen.code_name(ereignis.nativeScanCode() - 8)
+        code = aktionen.taste_von(ereignis)
+        if WINDOWS and code == "KEY_RIGHTALT" and self._alle[-1:] == ["KEY_LEFTCTRL"]:
+            # Windows schickt vor AltGr ein Strg, das niemand gedrückt hat.
+            self._unten.discard(self._alle.pop())
         if code and not ereignis.isAutoRepeat():
             self._unten.add(code)
             if code not in self._alle:
@@ -132,7 +139,10 @@ class Aufnahme(QPushButton):
         if not self._laeuft:
             return super().keyReleaseEvent(ereignis)
         if not ereignis.isAutoRepeat():
-            self._unten.discard(aktionen.code_name(ereignis.nativeScanCode() - 8))
+            code = aktionen.taste_von(ereignis)
+            if WINDOWS and code == "KEY_SYSRQ" and code not in self._alle:
+                self._alle.append(code)  # Druck meldet Windows erst beim Loslassen.
+            self._unten.discard(code)
             if not self._unten and self._alle:
                 self._ende()
 
@@ -238,7 +248,7 @@ class AktionsEditor(QWidget):
             self.details.addWidget(c, 1)
         elif typ == "befehl":
             feld = QLineEdit(self.aktion.get("befehl", ""))
-            feld.setPlaceholderText(tr("Befehl, zum Beispiel: konsole"))
+            feld.setPlaceholderText(tr("Befehl, zum Beispiel: notepad") if WINDOWS else tr("Befehl, zum Beispiel: konsole"))
 
             def text():
                 if feld.text() != self.aktion.get("befehl", ""):

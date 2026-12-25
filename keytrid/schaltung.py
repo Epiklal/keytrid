@@ -9,7 +9,6 @@ Richtung 6. Gang zieht. Das Rad meldet dann den 6. statt des Rückwärtsgangs. D
 merkt sich den Druck und benennt den Knopf im Treiber um, bevor der Gang einrastet.
 Spiele bekommen so den Rückwärtsgang direkt vom Lenkrad.
 """
-import fcntl
 import struct
 
 ERSTER, SECHSTER, LETZTER = 13, 18, 19  # Knopfnummern im HID-Bericht: 1. bis 6. Gang, rückwärts
@@ -23,10 +22,11 @@ class Knopfkarte:
     LESEN, SETZEN = 2 << 30 | 40 << 16 | 0x45 << 8 | 4, 1 << 30 | 40 << 16 | 0x45 << 8 | 4
 
     def __init__(self, fd):
-        self.fd = fd
+        import fcntl
+        self.fd, self._ioctl = fd, fcntl.ioctl
 
     def lesen(self, nummer):
-        roh = fcntl.ioctl(self.fd, self.LESEN, struct.pack(self.FORM, 1, 0, nummer - 1, 0, b""))
+        roh = self._ioctl(self.fd, self.LESEN, struct.pack(self.FORM, 1, 0, nummer - 1, 0, b""))
         _, laenge, _, code, kennung = struct.unpack(self.FORM, roh)
         return code, int.from_bytes(kennung[:laenge], "little")
 
@@ -35,7 +35,7 @@ class Knopfkarte:
         if kennung != 0x90000 | nummer:
             raise OSError("Unerwartete Knopfkennung")
         if alt != code:
-            fcntl.ioctl(self.fd, self.SETZEN, struct.pack(self.FORM, 1, 4, nummer - 1, code, kennung.to_bytes(4, "little")))
+            self._ioctl(self.fd, self.SETZEN, struct.pack(self.FORM, 1, 4, nummer - 1, code, kennung.to_bytes(4, "little")))
 
 
 class Schaltlogik:

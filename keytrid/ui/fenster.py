@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 
 from .. import desktop
 from ..name import NAME
+from ..system import WINDOWS
 from . import stil
 from .effektseite import Effektseite
 from .elemente import Klappliste, beschriftung, knopf
@@ -268,6 +269,9 @@ class Fenster(QMainWindow):
         self.tray.setContextMenu(self.traymenue)
         self.tray.activated.connect(lambda grund: grund == QSystemTrayIcon.ActivationReason.Trigger and self.umschalten())
         self.tray.show()
+        if WINDOWS:
+            from ..windows.anzeige import Anzeige
+            self.anzeige = Anzeige(self.tray)
 
     def _traymenue(self):
         m = self.traymenue

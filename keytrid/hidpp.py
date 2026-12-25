@@ -1,15 +1,18 @@
-"""HID++ 2.0 über /dev/hidraw, ohne Zusatzpakete.
+"""HID++ 2.0. Den Zugang zu den Geräten liefert hidraw.py, unter Windows windows/hid.py.
 
-Ein Endpunkt ist ein hidraw-Gerät. Darüber sind ein (Kabel, Headset-Empfänger)
+Ein Endpunkt ist eine Leitung zu einem Gerät. Darüber sind ein (Kabel, Headset-Empfänger)
 oder mehrere Geräte (Lightspeed-Empfänger) über ihren Index erreichbar.
 """
-import glob
-import os
-import select
 import struct
 import threading
 import time
 from .sprache import tr
+from .system import WINDOWS
+
+if WINDOWS:
+    from .windows.hid import Leitung, kandidaten
+else:
+    from .hidraw import Leitung, kandidaten  # noqa: F401
 
 LOGITECH = 0x046D
 SW_ID = 0x0D  # der Kernel nutzt 0x01, Solaar wechselt durch 0x02 bis 0x0F
@@ -63,52 +66,14 @@ class NichtErreichbar(HidppFehler):
         super().__init__(-1, text)
 
 
-def _uevent(pfad):
-    daten = {}
-    try:
-        with open(pfad) as f:
-            for zeile in f:
-                k, _, v = zeile.strip().partition("=")
-                daten[k] = v
-    except OSError:
-        pass
-    return daten
-
-
-def kandidaten():
-    """Alle hidraw-Knoten von Logitech, die lange HID++-Berichte kennen."""
-    treffer = []
-    for sys in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
-        info = _uevent(f"{sys}/device/uevent")
-        try:
-            _bus, vid, pid = (int(x, 16) for x in info["HID_ID"].split(":"))
-        except (KeyError, ValueError):
-            continue
-        if vid != LOGITECH:
-            continue
-        try:
-            with open(f"{sys}/device/report_descriptor", "rb") as f:
-                beschreibung = f.read()
-        except OSError:
-            continue
-        if bytes((0x85, LANG)) not in beschreibung:
-            continue
-        # Der Kernel legt für Funkgeräte zusätzlich virtuelle Knoten an. Die
-        # laufen über denselben Empfänger, der hier schon dabei ist.
-        if "logitech-djdevice" in os.path.realpath(f"{sys}/device/driver") or 0x4000 <= pid < 0x5000:
-            continue
-        treffer.append((f"/dev/{os.path.basename(sys)}", pid, info.get("HID_NAME", "")))
-    return treffer
-
-
 class Endpunkt:
-    """Ein geöffnetes hidraw-Gerät mit Lesethread."""
+    """Eine offene Leitung mit Lesethread."""
 
     def __init__(self, pfad, pid, bei_ereignis=None, bei_ende=None):
         self.pfad, self.pid = pfad, pid
         self.bei_ereignis = bei_ereignis
         self.bei_ende = bei_ende
-        self.fd = os.open(pfad, os.O_RDWR | os.O_NONBLOCK | os.O_CLOEXEC)
+        self.leitung = Leitung(pfad)
         self.offen = True
         self._sperre = threading.RLock()
         self._bedingung = threading.Condition()
@@ -116,7 +81,6 @@ class Endpunkt:
         self._antwort = None
         self._strom = None  # (Gerät, Index, Adressen), dazu gezählte Antworten
         self._strom_zahl = 0
-        self._wecker_r, self._wecker_w = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
         self._thread = threading.Thread(target=self._lesen, name=f"hidpp-{pfad}", daemon=True)
         self._thread.start()
 
@@ -136,26 +100,19 @@ class Endpunkt:
         if not self.offen:
             return
         self.offen = False
-        os.write(self._wecker_w, b"x")
+        self.leitung.wecken()
         if threading.current_thread() is not self._thread:
             self._thread.join(1)
-        for fd in (self.fd, self._wecker_r, self._wecker_w):
-            try:
-                os.close(fd)
-            except OSError:
-                pass
+        self.leitung.schliessen()
 
     def _lesen(self):
         while self.offen:
             try:
-                bereit, _, _ = select.select([self.fd, self._wecker_r], [], [])
-                if self._wecker_r in bereit:
-                    return
-                bericht = os.read(self.fd, 64)
-            except BlockingIOError:
-                continue
+                bericht = self.leitung.lesen()
             except OSError:
                 break
+            if bericht is None:
+                return
             if not bericht:
                 break
             if bericht[0] in (KURZ, LANG, SEHR_LANG) and len(bericht) >= 7:
@@ -190,11 +147,11 @@ class Endpunkt:
         if b[2] not in (0xFF, 0x8F) and b[3] & 0x0F == 0 and self.bei_ereignis:
             self.bei_ereignis(self, b[1], b[2], b[3] >> 4, b[4:])
 
-    def anfrage(self, geraet, index, funktion, daten=b"", frist=1.0):
-        adresse = (funktion << 4) | SW_ID
-        paket = bytes((LANG, geraet, index, adresse)) + bytes(daten)
-        paket = paket.ljust(20, b"\0")
-        if len(paket) != 20:
+    def anfrage(self, geraet, index, funktion, daten=b"", frist=1.0, bericht=LANG):
+        adresse, laenge = (funktion << 4) | SW_ID, 20 if bericht == LANG else 64
+        paket = bytes((bericht, geraet, index, adresse)) + bytes(daten)
+        paket = paket.ljust(laenge, b"\0")
+        if len(paket) != laenge:
             raise ValueError(tr("zu viele Daten für einen Bericht"))
         with self._sperre:
             if not self.offen:
@@ -202,7 +159,7 @@ class Endpunkt:
             with self._bedingung:
                 self._erwartet, self._antwort = (geraet, index, adresse), None
             try:
-                os.write(self.fd, paket)
+                self.leitung.schreiben(paket)
             except OSError as f:
                 raise NichtErreichbar(str(f)) from f
             ende = time.monotonic() + frist
@@ -238,7 +195,7 @@ class Endpunkt:
                     with self._bedingung:
                         if not self._bedingung.wait_for(lambda: i - self._strom_zahl < breite, frist):
                             raise NichtErreichbar(tr("Lichtbefehle bleiben unbeantwortet"))
-                    os.write(self.fd, bytes((bericht, geraet, index, (fn << 4) | SW_ID)) + daten.ljust(16 if bericht == LANG else 60, b"\0"))
+                    self.leitung.schreiben(bytes((bericht, geraet, index, (fn << 4) | SW_ID)) + daten.ljust(16 if bericht == LANG else 60, b"\0"))
                 with self._bedingung:
                     if not self._bedingung.wait_for(lambda: self._strom_zahl >= len(befehle), frist):
                         raise NichtErreichbar(tr("Lichtbefehle bleiben unbeantwortet"))

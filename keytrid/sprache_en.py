@@ -231,6 +231,22 @@ TASTENNAMEN = {
     39: "BACKSPACE", 41: "SPACE", 54: "CAPS LOCK", 105: "SHIFT", 109: "RIGHT SHIFT", 104: "CTRL", 108: "RIGHT CTRL", 106: "ALT", 110: "RIGHT ALT", 107: "SUPER",
     76: "RIGHT", 77: "LEFT", 78: "DOWN", 79: "UP", 67: "PRINT", 68: "SCROLL LOCK", 69: "PAUSE", 70: "INSERT", 71: "HOME", 72: "PAGE UP", 73: "DELETE",
     74: "END", 75: "PAGE DOWN", 98: "MENU", 96: "NUM .", 97: "ISO", 153: "BRIGHTNESS", 158: "PREVIOUS", 155: "PLAY", 157: "NEXT", 156: "MUTE",
+    # Windows
+    "Win rechts": "Right Win", "Befehl, zum Beispiel: notepad": "Command, for example: notepad",
+    "Die Software von Logitech läuft noch": "Logitech's software is still running",
+    "G HUB und {} stellen dieselben Geräte ein und überschreiben sich gegenseitig. Beende G HUB über sein Symbol neben der Uhr und schalte dort auch den "
+    "Autostart aus.":
+        "G HUB and {} set up the same devices and overwrite each other. Quit G HUB from its icon next to the clock and turn off its autostart there too.",
+    "Zusammen mit G HUB": "Together with G HUB",
+    "G HUB und {} stellen dieselben Geräte ein, deshalb sollte nur eines davon laufen. Für Force Feedback in Spielen kann der Lenkrad-Treiber von Logitech "
+    "installiert bleiben.":
+        "G HUB and {} set up the same devices, so only one of them should run. Logitech's wheel driver can stay installed for force feedback in games.",
+    "Kraft in Spielen": "Force in games",
+    "Damit Spiele das Rad bewegen können, brauchen sie unter Windows den Treiber von Logitech. Hier ist für dieses Rad keiner eingerichtet. Lenkwinkel, "
+    "Rückstellung und Tasten gehen auch ohne ihn.":
+        "To move the wheel, games on Windows need Logitech's driver. None is set up for this wheel here. Steering range, centering and buttons work "
+        "without it.",
+    "Die Sicherung für den Motor startet nicht": "The safety process for the motor does not start",
 }
 # evdev names, everything else reads fine as it is
 EVDEV_NAMEN = {

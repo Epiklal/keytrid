@@ -9,6 +9,9 @@ import time
 from .sprache import tr
 
 
+HALTBAR = 250  # Millisekunden, die eine Kraft ohne Auffrischen wirkt
+
+
 class Gestoppt(Exception):
     """Der Regler hat abgeschaltet. Der Text sagt, warum."""
 
@@ -80,11 +83,38 @@ class Regler:
             self._soll = lage
 
 
+class Kraftgeber:
+    """Gibt eine Kraft von -1 (links) bis 1 (rechts) über evdev an das Rad."""
+
+    def __init__(self, knoten):
+        import evdev
+        # Ein eigener Zugang: Schließt er sich, löscht der Kernel alle Kräfte dieses Zugangs.
+        self.geraet, self.nummer = evdev.InputDevice(knoten), -1
+
+    def kraft(self, wert):
+        from evdev import ecodes, ff
+        effekt = ff.Effect(ecodes.FF_CONSTANT, self.nummer, 0x4000, ff.Trigger(0, 0), ff.Replay(HALTBAR, 0),
+                           ff.EffectType(ff_constant_effect=ff.Constant(round(-wert * 0x7FFF), ff.Envelope(0, 0, 0, 0))))
+        neu = self.nummer < 0
+        self.nummer = self.geraet.upload_effect(effekt)
+        if neu:
+            self.geraet.write(ecodes.EV_FF, self.nummer, 1)
+
+    def ende(self):
+        from evdev import ecodes
+        try:
+            if self.nummer >= 0:
+                self.geraet.write(ecodes.EV_FF, self.nummer, 0)
+                self.geraet.erase_effect(self.nummer)
+        except OSError:
+            pass
+        self.geraet.close()
+
+
 class Motor:
     """Führt den Regler an einem echten Rad aus. `rad` ist ein Lenkrad aus lenkrad.py."""
     TAKT = 0.01
     FRIST = 0.35      # So lange darf der Puls ausbleiben
-    HALTBAR = 250     # Millisekunden, die eine Kraft ohne Auffrischen wirkt
 
     def __init__(self, rad, bei_wechsel):
         self.rad, self.bei_wechsel = rad, bei_wechsel
@@ -115,39 +145,24 @@ class Motor:
         self._ende.set()
 
     def _lauf(self, grenze, ende):
-        import evdev
-        from evdev import ecodes, ff
-        vorher, geraet, nummer = {}, None, -1
+        vorher, geber = {}, None
         regler = Regler(grenze, self.richtung)
         try:
             vorher = self.rad.motor_freigeben()
-            # Ein eigener Zugang: Schließt er sich, löscht der Kernel alle Kräfte dieses Zugangs.
-            geraet = evdev.InputDevice(self.rad.knoten)
+            geber = self.rad.kraftgeber()
             while not ende.wait(self.TAKT):
                 jetzt = time.monotonic()
                 if jetzt - self._puls > self.FRIST:
                     break
-                kraft = regler.schritt(jetzt, self.rad.stellung(), self.ziel)
-                effekt = ff.Effect(ecodes.FF_CONSTANT, nummer, 0x4000, ff.Trigger(0, 0), ff.Replay(self.HALTBAR, 0),
-                                   ff.EffectType(ff_constant_effect=ff.Constant(round(-kraft * 0x7FFF), ff.Envelope(0, 0, 0, 0))))
-                neu = nummer < 0
-                nummer = geraet.upload_effect(effekt)
-                if neu:
-                    geraet.write(ecodes.EV_FF, nummer, 1)
+                geber.kraft(regler.schritt(jetzt, self.rad.stellung(), self.ziel))
         except Gestoppt as grund:
             self.meldung = str(grund)
         except OSError as fehler:
             self.meldung = tr("Der Motor antwortet nicht: {}").format(fehler)
         finally:
             self.richtung = regler.richtung
-            if geraet is not None:
-                try:
-                    if nummer >= 0:
-                        geraet.write(ecodes.EV_FF, nummer, 0)
-                        geraet.erase_effect(nummer)
-                except OSError:
-                    pass
-                geraet.close()
+            if geber is not None:
+                geber.ende()
             self.rad.motor_zurueckstellen(vorher)
             self.laeuft = False
             self.bei_wechsel()

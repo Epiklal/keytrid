@@ -6,6 +6,10 @@ import shlex
 import threading
 
 from .name import KENNUNG
+from .system import WINDOWS
+
+if WINDOWS:
+    from .windows import programme, prozesse
 
 log = logging.getLogger(KENNUNG)
 DEUTER = {"python", "python3", "sh", "bash", "env", "java", "wine", "wine64", "wine-preloader", "wine64-preloader", "mono"}
@@ -13,6 +17,8 @@ DEUTER = {"python", "python3", "sh", "bash", "env", "java", "wine", "wine64", "w
 
 def merkmal_aus_befehl(befehl):
     """Woran man ein Programm aus dem Startmenü später im laufenden System erkennt."""
+    if WINDOWS:
+        return programme.merkmal(befehl)
     steam = re.search(r"steam://(?:rungameid|run|launch)/(\d+)", befehl)
     if steam:
         return f"steam:{steam.group(1)}"
@@ -93,11 +99,11 @@ class Waechter:
 
     def schauen(self):
         """Ein Durchgang. Gibt das gewünschte Profil zurück oder None."""
-        da = {int(p) for p in os.listdir(self.wurzel) if p.isdigit()}
+        da = prozesse.laufende() if WINDOWS else {int(p) for p in os.listdir(self.wurzel) if p.isdigit()}
         self._bekannt = {p: m for p, m in self._bekannt.items() if p in da}
         neu = da - self._bekannt.keys()
         for pid in sorted(neu | self._frisch & da):
-            self._bekannt[pid] = merkmale(pid, self.wurzel)
+            self._bekannt[pid] = prozesse.merkmale(pid) if WINDOWS else merkmale(pid, self.wurzel)
         self._frisch = neu
         laufend = set().union(*self._bekannt.values()) & self.regeln.keys() if self._bekannt else set()
         self._reihenfolge = [m for m in self._reihenfolge if m in laufend] + sorted(laufend - set(self._reihenfolge))

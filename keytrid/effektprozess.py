@@ -158,6 +158,9 @@ def fehlertext(f):
 
 def main():
     # print() im Effekt darf die Bilder nicht stören und landet deshalb in der Fehlerausgabe.
+    if sys.platform == "win32":
+        from .windows.grenzen import begrenzen
+        begrenzen()
     ausgabe = os.fdopen(os.dup(1), "wb", buffering=0)
     os.dup2(2, 1)
     sys.stdout = os.fdopen(1, "w", buffering=1)
@@ -168,6 +171,7 @@ def main():
         os.nice(5)
     except (ImportError, OSError, ValueError):
         pass
+    ausgabe.write(b"R")  # Bereit, ab jetzt zählt die Zeit je Bild.
     effekt, druecke, los = None, [], time.monotonic()
 
     def fehler(f):

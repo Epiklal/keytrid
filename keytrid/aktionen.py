@@ -3,11 +3,10 @@ import os
 import subprocess
 import threading
 
-import evdev
-from evdev import UInput, ecodes as e
-
+from . import codes as e
 from .name import NAME
 from .sprache import ENGLISCH, tr
+from .system import WINDOWS
 
 AKTIONEN = [
     ("standard", tr("Standard")),
@@ -34,7 +33,7 @@ MEDIENNAME = dict(MEDIEN)
 MODIFIER = ("KEY_LEFTCTRL", "KEY_LEFTSHIFT", "KEY_LEFTALT", "KEY_LEFTMETA", "KEY_RIGHTCTRL", "KEY_RIGHTSHIFT",
             "KEY_RIGHTALT", "KEY_RIGHTMETA")
 
-# Beschriftung nach deutschem Layout, evdev kennt nur die US-Namen.
+# Beschriftung nach deutschem Layout, der Kernel kennt nur die US-Namen.
 TASTENNAME = {
     "KEY_LEFTCTRL": "Strg", "KEY_RIGHTCTRL": "Strg rechts", "KEY_LEFTSHIFT": "Umschalt", "KEY_RIGHTSHIFT": "Umschalt rechts",
     "KEY_LEFTALT": "Alt", "KEY_RIGHTALT": "AltGr", "KEY_LEFTMETA": "Super", "KEY_RIGHTMETA": "Super rechts",
@@ -53,16 +52,27 @@ if ENGLISCH:
     from .sprache_en import EVDEV_NAMEN as TASTENNAME
 
 
+if WINDOWS:
+    TASTENNAME.update(KEY_LEFTMETA="Win", KEY_RIGHTMETA=tr("Win rechts"))
+
+
 def tastenname(code):
     return TASTENNAME.get(code) or code.removeprefix("KEY_").capitalize()
 
 
 def code_name(nummer):
-    """evdev-Nummer zu KEY_-Name."""
-    name = e.KEY.get(nummer)
-    if isinstance(name, (list, tuple)):
-        name = name[0]
-    return name
+    """Tastencode zu KEY_-Name."""
+    return e.KEY.get(nummer)
+
+
+def taste_von(ereignis):
+    """KEY_-Name zu einem Tastenereignis von Qt oder None."""
+    nummer = ereignis.nativeScanCode()
+    if WINDOWS:
+        from .windows.tasten import SCAN_ZU_CODE
+        # Je nach Version setzt Qt für E0 das Bit 0x100 oder schreibt E0 davor.
+        return code_name(SCAN_ZU_CODE.get(nummer & 0xFF | 0x100 if nummer > 0xFF else nummer))
+    return code_name(nummer - 8)
 
 
 def beschreiben(aktion, vorgabe=None):
@@ -93,10 +103,17 @@ class Ausfuehrer:
         self._makros = {}  # Name -> Ereignis, das ein laufendes Makro anhält
 
     def _uinput(self):
-        if self._geraet is None:
-            tasten = [n for n in e.KEY if n < 0x100] + [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE, e.BTN_SIDE, e.BTN_EXTRA]
-            self._geraet = UInput({e.EV_KEY: tasten, e.EV_REL: [e.REL_HWHEEL, e.REL_HWHEEL_HI_RES, e.REL_X, e.REL_Y]},
-                                  name=NAME)
+        if self._geraet is None and WINDOWS:
+            from .windows.tasten import Tastengeber
+            self._geraet = Tastengeber()
+        elif self._geraet is None:
+            from evdev import UInput, UInputError
+            tasten = [*e.KEY, e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE, e.BTN_SIDE, e.BTN_EXTRA]
+            try:
+                self._geraet = UInput({e.EV_KEY: tasten, e.EV_REL: [e.REL_HWHEEL, e.REL_HWHEEL_HI_RES, e.REL_X, e.REL_Y]},
+                                      name=NAME)
+            except UInputError as f:
+                raise OSError(str(f)) from f
         return self._geraet
 
     def vorbereiten(self):
@@ -104,7 +121,7 @@ class Ausfuehrer:
         with self._sperre:
             try:
                 self._uinput()
-            except (OSError, evdev.uinput.UInputError) as f:
+            except OSError as f:
                 self.zentrale.meldung.emit(tr("Tasten können nicht gesendet werden: {}").format(f))
 
     def schliessen(self):
@@ -118,7 +135,7 @@ class Ausfuehrer:
         with self._sperre:
             try:
                 ui = self._uinput()
-            except (OSError, evdev.uinput.UInputError):
+            except OSError:
                 return
             for name in (codes if wert else reversed(codes)):
                 if name in e.ecodes:
@@ -193,6 +210,10 @@ class Ausfuehrer:
             return
         elif typ == "befehl" and aktion.get("befehl"):
             try:
+                if WINDOWS:
+                    from .windows.programme import starten
+                    starten(aktion["befehl"])
+                    return
                 subprocess.Popen(aktion["befehl"], shell=True, start_new_session=True, cwd=os.path.expanduser("~"),
                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except OSError as f:

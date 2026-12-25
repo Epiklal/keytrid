@@ -17,6 +17,8 @@ from . import bilder, stil
 from .aktionsfeld import FUER_GTASTEN, FUER_LENKRAD, FUER_MAUS, AktionsEditor, Belegungsliste
 from .elemente import Akku, Auswahl, Equalizer, Farbwahl, Regler, Schalter, Weltkachel, Zahlfeld, beschriftung, knopf, leeren
 from ..sprache import tr
+from ..system import WINDOWS
+from ..tastenplan import SUPER
 
 RICHTUNGEN = [(1, "→"), (6, "←"), (2, "↓"), (7, "↑"), (3, tr("Von der Mitte")), (8, tr("Zur Mitte"))]
 KLANG = {
@@ -427,7 +429,7 @@ class Mausseite(Geraeteseite):
         # Empfindlichkeit
         self.dpi_zahl = beschriftung("")
         self.dpi_zahl.setFont(stil.schrift(64, 300, zahl=True))
-        self.dpi_zahl.setStyleSheet("font-family: 'Noto Sans Display'; font-size: 64px; font-weight: 300;")
+        self.dpi_zahl.setStyleSheet(f"font-family: '{stil.SCHRIFT_ZAHL}'; font-size: 64px; font-weight: 300;")
         self.dpi = Regler(100, 25600, 1000, schritt=50, log=True, name="DPI")
         self.dpi.bewegt.connect(self._dpi)
         self.stufen = QHBoxLayout()
@@ -668,7 +670,7 @@ class GTastenTafel(QWidget):
 
 class Tastaturseite(Geraeteseite):
     effekte = Signal()  # Zur Seite mit den eigenen Effekten
-    SPERRBAR = {"Super": [0xE3, 0xE7], tr("Feststelltaste"): [0x39], tr("Menü"): [0x65], tr("Alt links"): [0xE2], "Tab": [0x2B], "Num": [0x53]}
+    SPERRBAR = {SUPER: [0xE3, 0xE7], tr("Feststelltaste"): [0x39], tr("Menü"): [0x65], tr("Alt links"): [0xE2], "Tab": [0x2B], "Num": [0x53]}
 
     def __init__(self, modell, schluessel):
         super().__init__(modell, schluessel)
@@ -959,7 +961,7 @@ class Lenkradseite(Geraeteseite):
         self.akku.hide()  # Lenkräder haben keinen, sonst bleibt vor dem Treiber eine Lücke.
         self.bild.setMinimumSize(320, 320)
         self.grad = beschriftung("0°")
-        self.grad.setStyleSheet("font-family: 'Noto Sans Display'; font-size: 34px; font-weight: 300;")
+        self.grad.setStyleSheet(f"font-family: '{stil.SCHRIFT_ZAHL}'; font-size: 34px; font-weight: 300;")
         self.grad.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.balken = {n: Balken(t) for n, t in (("kupplung", tr("Kupplung")), ("bremse", tr("Bremse")), ("gas", tr("Gas")))}
         self.knopf = beschriftung(tr("Drück einen Knopf am Lenkrad, um ihn zu testen."), "leise")
@@ -1066,7 +1068,7 @@ class Lenkradseite(Geraeteseite):
                          "Rückwärtsgang, wenn der Kontakt unterwegs abreißt."), "leise", True),
             beschriftung(tr("In Automatik meldet der Hebel"), "abschnitt"), zeile(self.automatik, None),
             beschriftung(tr("„Hoch“ und „runter“ wirken im Spiel wie die Schaltwippen."), "leise"), abstand=8))
-        self.k_schaltung.setVisible(mit_schaltung)
+        self.k_schaltung.setVisible("schalthilfe" in self.kann)
         self.zusatz.angeklickt.connect(lambda r: self._waehlen(self.rollen.get(r)))
         self.liste = Belegungsliste()
         self.liste.gewaehlt.connect(self._waehlen)
@@ -1093,8 +1095,12 @@ class Lenkradseite(Geraeteseite):
         """Sagt, was dem Treiber fehlt. Wie er heißt, steht oben neben dem Namen des Lenkrads."""
         t = self.info.get("treiber") or {}
         stand, neuer = t.get("stand"), t.get("neuer")
-        if stand in (None, "", "neu"):
+        if stand in (None, "", "neu", "mit_kraft"):
             return []
+        if stand == "ohne_kraft":  # Nur unter Windows
+            return [beschriftung(tr("Kraft in Spielen"), "abschnitt"),
+                    beschriftung(tr("Damit Spiele das Rad bewegen können, brauchen sie unter Windows den Treiber von Logitech. Hier ist für dieses Rad "
+                                    "keiner eingerichtet. Lenkwinkel, Rückstellung und Tasten gehen auch ohne ihn."), "leise", True)]
         if stand == "fremd":
             text = tr("Linux hat für dieses Lenkrad keinen passenden Treiber geladen.") + (" " + tr("new-lg4ff unterstützt es.") if neuer else "")
         elif neuer:
@@ -1289,11 +1295,17 @@ class Uebersicht(QWidget):
         unten.setStretch(1, 1)
         unten.setContentsMargins(36, 0, 36, 0)
         self.zugriff = QWidget()
-        self.zugriff.setLayout(zeile(spalte(
-            beschriftung(tr("Deine Geräte sind da, aber noch gesperrt"), "abschnitt"),
-            beschriftung(tr("Linux lässt zuerst nur den Administrator an sie heran. Einmal einrichten genügt, dafür fragt dein System nach "
-                         "deinem Passwort."), "leise", True), abstand=4), knopf(tr("Zugriff einrichten"), "haupt", lambda: self.m.zugriff_einrichten("geraete")),
-            abstand=24))
+        if WINDOWS:
+            self.zugriff.setLayout(zeile(spalte(
+                beschriftung(tr("Die Software von Logitech läuft noch"), "abschnitt"),
+                beschriftung(tr("G HUB und {} stellen dieselben Geräte ein und überschreiben sich gegenseitig. Beende G HUB über sein Symbol neben der Uhr "
+                                "und schalte dort auch den Autostart aus.").format(NAME), "leise", True), abstand=4)))
+        else:
+            self.zugriff.setLayout(zeile(spalte(
+                beschriftung(tr("Deine Geräte sind da, aber noch gesperrt"), "abschnitt"),
+                beschriftung(tr("Linux lässt zuerst nur den Administrator an sie heran. Einmal einrichten genügt, dafür fragt dein System nach "
+                             "deinem Passwort."), "leise", True), abstand=4), knopf(tr("Zugriff einrichten"), "haupt", lambda: self.m.zugriff_einrichten("geraete")),
+                abstand=24))
         self.zugriff.layout().setStretch(0, 1)
         self.zugriff.layout().setContentsMargins(36, 26, 36, 0)
         self.zugriff.setVisible(modell.z.gesperrt)
@@ -1440,6 +1452,14 @@ class Einstellungen(QWidget):
             z.setStretch(1, 1)
             return z
 
+        if WINDOWS:
+            nebenher = (beschriftung(tr("Zusammen mit G HUB"), "abschnitt"),
+                        beschriftung(tr("G HUB und {} stellen dieselben Geräte ein, deshalb sollte nur eines davon laufen. Für Force Feedback in Spielen kann der "
+                                        "Lenkrad-Treiber von Logitech installiert bleiben.").format(NAME), "leise", True))
+        else:
+            nebenher = (beschriftung(tr("Zusammen mit Solaar und Piper"), "abschnitt"),
+                        beschriftung(tr("Solaar schreibt beim Aufwachen eines Geräts eigene Werte. {} merkt das und stellt dein Profil wieder her. "
+                                        "Piper ändert den Speicher im Gerät, der gilt nur, wenn {} nicht steuert.").format(NAME, NAME), "leise", True))
         innen = QWidget()
         innen.setMaximumWidth(720)
         l = spalte(
@@ -1457,9 +1477,7 @@ class Einstellungen(QWidget):
             beschriftung(tr("Ein Gerät fehlt oder macht nicht, was es soll? Der Diagnosebericht nennt Modell, USB-Kennung, HID++-Funktionen und Treiber "
                             "deiner Logitech-Geräte, aber keine Seriennummern. Kopier ihn und füg ihn auf GitHub in deine Meldung ein."), "leise", True),
             zeile(self.diagnose, knopf(tr("Problem auf GitHub melden"), "flach", lambda: QDesktopServices.openUrl(QUrl(PROJEKT + "/issues/new"))), None),
-            Kasten(QVBoxLayout()), beschriftung(tr("Zusammen mit Solaar und Piper"), "abschnitt"),
-            beschriftung(tr("Solaar schreibt beim Aufwachen eines Geräts eigene Werte. {} merkt das und stellt dein Profil wieder her. "
-                            "Piper ändert den Speicher im Gerät, der gilt nur, wenn {} nicht steuert.").format(NAME, NAME), "leise", True),
+            Kasten(QVBoxLayout()), *nebenher,
             Kasten(QVBoxLayout()), zeile(knopf(tr("{} beenden").format(NAME), klick=self.beenden.emit), None, beschriftung(tr("Version {}").format(VERSION), "leise")),
             None, abstand=14)
         innen.setLayout(l)

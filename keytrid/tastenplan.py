@@ -6,6 +6,9 @@ Einheit ist eine Tastenbreite, der Ursprung liegt links oben an der Esc-Taste.
 
 
 from .sprache import ENGLISCH, tr
+from .system import WINDOWS
+
+SUPER = "Win" if WINDOWS else "Super"
 
 if ENGLISCH:
     from .sprache_en import BESCHRIFTUNG, TASTENNAMEN
@@ -44,7 +47,7 @@ def _tastenliste():
     reihe(4.25, 16.3, (79, "↑"))
     reihe(4.25, 18.6, (86, "1"), (87, "2"), (88, "3"))
     t.append((85, 21.6, 4.25, 1, 2, "↵"))
-    reihe(5.25, 0, (104, "Strg", 1.25), (107, "Super", 1.25), (106, "Alt", 1.25), (41, "", 6.25), (110, "AltGr", 1.25),
+    reihe(5.25, 0, (104, "Strg", 1.25), (107, SUPER, 1.25), (106, "Alt", 1.25), (41, "", 6.25), (110, "AltGr", 1.25),
           (111, "Fn", 1.25), (98, tr("Menü"), 1.25), (108, "Strg", 1.25))
     reihe(5.25, 15.3, (77, "←"), (78, "↓"), (76, "→"))
     reihe(5.25, 18.6, (95, "0", 2), (96, ","))

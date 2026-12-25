@@ -12,6 +12,7 @@ from .aktionsfeld import Belegungsliste
 from .elemente import Auswahl, Zahlfeld, beschriftung, knopf
 from .seiten import Kasten, rolle, spalte, zeile
 from ..sprache import tr
+from ..system import WINDOWS
 
 MODI = [("einmal", tr("Einmal")), ("halten", tr("Solange gehalten")), ("wechsel", tr("An und aus"))]
 MODUSTEXT = {"einmal": tr("Ein Druck spielt das Makro einmal ab."), "halten": tr("Wiederholt sich, bis du die Taste loslässt."),
@@ -63,8 +64,13 @@ class Aufnahmefeld(QWidget):
     def event(self, ereignis):
         if self.laeuft and ereignis.type() in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride):
             if ereignis.type() != QEvent.Type.ShortcutOverride and not ereignis.isAutoRepeat():
-                code = aktionen.code_name(ereignis.nativeScanCode() - 8)
+                code = aktionen.taste_von(ereignis)
                 unten = ereignis.type() == QEvent.Type.KeyPress
+                if WINDOWS and code == "KEY_RIGHTALT" and unten and self.schritte and self.schritte[-1][:2] == ["KEY_LEFTCTRL", 1]:
+                    # Windows schickt vor AltGr ein Strg, das niemand gedrückt hat.
+                    self._unten.discard(self.schritte.pop()[0])
+                if WINDOWS and code == "KEY_SYSRQ" and not unten and code not in self._unten:
+                    self._schritt(code, True)  # Druck meldet Windows erst beim Loslassen.
                 if code and (unten or code in self._unten):
                     self._schritt(code, unten)
             ereignis.accept()

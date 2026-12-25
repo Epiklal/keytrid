@@ -2,24 +2,19 @@
 import json
 import os
 
-from .name import KENNUNG
+from .system import einstellungsordner, systemsprache
 
 
 def _gewuenscht():
     """Einstellung der App, sonst die Sprache des Systems."""
-    ordner = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
     try:
-        with open(os.path.join(ordner, KENNUNG, "config.json"), encoding="utf-8") as f:
+        with open(os.path.join(einstellungsordner(), "config.json"), encoding="utf-8") as f:
             wahl = json.load(f)["app"]["sprache"]
         if wahl in ("de", "en"):
             return wahl
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
-        wert = os.environ.get(name, "")
-        if wert:
-            return "de" if wert.lower().startswith("de") else "en"
-    return "en"
+    return systemsprache()
 
 
 SPRACHE = os.environ.get("APP_SPRACHE") or _gewuenscht()

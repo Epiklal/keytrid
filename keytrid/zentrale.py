@@ -23,6 +23,10 @@ from .hidpp import (
     HidppFehler, NichtErreichbar, kandidaten,
 )
 from .sprache import tr
+from .system import WINDOWS
+
+if WINDOWS:
+    from .windows import hid as windows_hid, prozesse, rad as windows_rad
 
 log = logging.getLogger(KENNUNG)
 
@@ -163,6 +167,10 @@ class Zentrale(QObject):
 
     def _suchlauf(self):
         da, gesperrt = {pfad: pid for pfad, pid, _ in kandidaten()}, False
+        if WINDOWS:
+            # Lenkräder mit HID++ öffnet windows/rad.py selbst. Und neben G HUB überschreiben sich beide Programme gegenseitig.
+            da = {pfad: pid for pfad, pid in da.items() if pid not in lenkrad.MODELLE}
+            gesperrt = prozesse.logitech_laeuft()
         for pfad in [p for p, ep in self._endpunkte.items() if p not in da or not ep._thread.is_alive()]:
             self._endpunkt_weg(pfad)
         for pfad, pid in da.items():
@@ -188,8 +196,11 @@ class Zentrale(QObject):
         for schluessel, daten in raeder.items():
             if daten[0] == lenkrad.VERKLEIDET and jetzt - self._rad_seit[schluessel] < self.RADFRIST:
                 continue  # Vielleicht wird gleich ein anderes Modell daraus.
+            if WINDOWS and schluessel not in self.geraete and windows_rad.umschalten(*daten):
+                self._rad_seit[schluessel] = jetzt
+                continue  # Das Rad meldet sich gleich unter seinem richtigen Namen neu an.
             if schluessel not in self.geraete:
-                g = lenkrad.Lenkrad(*daten)
+                g = lenkrad.erstellen(*daten)
                 g.bei_achse = self._rad_ereignis
                 self._verbinden(g)
 
@@ -558,6 +569,8 @@ class Zentrale(QObject):
         """Namen angeschlossener Logitech-USB-Geräte, mit denen die App nichts anfangen kann."""
         kennt = {ep.pid for ep in list(self._endpunkte.values())
                  if ep.ist_empfaenger or any(p == ep.pfad for p, _i in list(self._bekannt))} | set(lenkrad.MODELLE)
+        if WINDOWS:
+            return sorted({name for pid, name in windows_hid.angeschlossen() if pid not in kennt})
         namen = []
         for ordner in glob.glob("/sys/bus/usb/devices/*/idVendor"):
             ordner = os.path.dirname(ordner)

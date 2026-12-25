@@ -10,8 +10,9 @@ import time
 
 from .hidpp import HidppFehler, NichtErreichbar
 from .schaltung import Knopfkarte, Schaltlogik
-from .motor import Motor
+from .motor import Kraftgeber, Motor
 from .sprache import tr
+from .system import WINDOWS
 
 # USB-Kennung: (Name, größter Lenkwinkel, Achsen für Gas, Bremse, Kupplung)
 # _A am G25 nachgemessen, die übrigen nach der Tabelle von Oversteer.
@@ -55,6 +56,9 @@ MIT_REIBUNG = {0xC298, 0xC299, 0xC29A, 0xC29B}  # Reibung bietet new-lg4ff nur f
 
 def finden(wurzel="/sys/class/input"):
     """Alle Lenkräder als (Kennung, Ordner des HID-Geräts, Eingabeknoten)."""
+    if WINDOWS:
+        from .windows import rad
+        return rad.finden()
     treffer = {}
     for ordner in sorted(glob.glob(f"{wurzel}/event*")):
         if "/devices/virtual/" in os.path.realpath(ordner):
@@ -67,6 +71,14 @@ def finden(wurzel="/sys/class/input"):
         if vid == 0x046D and pid in MODELLE and pid not in treffer:
             treffer[pid] = (os.path.realpath(f"{ordner}/device/device"), f"/dev/input/{os.path.basename(ordner)}")
     return [(pid, *t) for pid, t in treffer.items()]
+
+
+def erstellen(pid, ordner, knoten):
+    if WINDOWS:
+        from .windows.rad import Lenkrad as Klasse
+    else:
+        Klasse = Lenkrad
+    return Klasse(pid, ordner, knoten)
 
 
 class Lenkrad:
@@ -83,7 +95,7 @@ class Lenkrad:
         self.schluessel, self.ordner, self.knoten = f"lenkrad-{pid:04x}", ordner, knoten
         self.kann, self.zustand = {"live"}, {}
         self.bei_achse, self.schaltung, self.motor = None, None, None
-        self._grenzen = {}
+        self._grenzen, self._als = {}, {}
         self._hat_schaltung = pid in MIT_SCHALTUNG
         self._ende = threading.Event()
         self._eingabe = None
@@ -161,7 +173,7 @@ class Lenkrad:
                     self.motor = Motor(self, lambda: self.bei_achse and self.bei_achse(self, "motor", None))
         self._roh = self._rohdaten_oeffnen() if self._hat_schaltung and self._eingabe else None
         if self._roh is not None:
-            self.kann.add("schaltung")
+            self.kann |= {"schaltung", "schalthilfe"}
         else:
             for name in ("hebel_vor", "hebel_zurueck"):
                 self.knopfnamen.pop(name, None)
@@ -180,10 +192,14 @@ class Lenkrad:
     def _knoepfe_benennen(self):
         from evdev import ecodes as e
         kann = self._eingabe.capabilities() if self._eingabe else {}
-        kennungen = [str(c) for c in sorted(kann.get(e.EV_KEY, []))]
-        self.nummern = {k: i + 1 for i, k in enumerate(kennungen)}
         achsen = {code for code, _info in kann.get(e.EV_ABS, [])}
-        kennungen += [k for k in KREUZ.values() if e.ecodes[k[:9]] in achsen]
+        self._namen_setzen(sorted(kann.get(e.EV_KEY, [])), [k for k in KREUZ.values() if e.ecodes[k[:9]] in achsen])
+
+    def _namen_setzen(self, codes, kreuz):
+        """Gibt allen Knöpfen und Richtungen des Steuerkreuzes einen Namen und die Nummer, die Spiele anzeigen."""
+        kennungen = [str(c) for c in codes]
+        self.nummern = {k: i + 1 for i, k in enumerate(kennungen)}
+        kennungen += kreuz
         if self._hat_schaltung and kennungen:
             kennungen += ["hebel_vor", "hebel_zurueck"]
             self.nummern |= {"hebel_vor": self.nummern["300"], "hebel_zurueck": self.nummern["301"]}
@@ -250,6 +266,9 @@ class Lenkrad:
 
     # Motor -----------------------------------------------------------------------------------
 
+    def kraftgeber(self):
+        return Kraftgeber(self.knoten)
+
     def motor_freigeben(self):
         """Volle Kraft und keine Rückstellung, solange die App selbst dreht. Gibt zurück, was vorher galt."""
         vorher = {n: self._lesen(n) for n in ("gain", "autocenter") if self._pfad(n)}
@@ -298,7 +317,7 @@ class Lenkrad:
                 getattr(self, name)(werte[name])
         for name in STUFEN.keys() & self.kann & werte.keys():
             self.stufe(name, werte[name])
-        if "schaltung" in self.kann:
+        if "schalthilfe" in self.kann:
             self.rueckwaertshilfe(werte.get("rueckwaertshilfe", True))
             self.automatik(werte.get("automatik", "gaenge"))
         if "pedale" in werte and "pedale" in self.kann:
@@ -328,6 +347,20 @@ class Lenkrad:
 
     # Live-Anzeige ---------------------------------------------------------------------------
 
+    def _kennung(self, code, unten):
+        """Unter welcher Kennung ein Knopf gedrückt wurde, so heißt er auch beim Loslassen."""
+        if not unten:
+            return self._als.pop(code, str(code))
+        hebel = {300: "hebel_vor", 301: "hebel_zurueck"}.get(code) if self.schaltung and self.schaltung.auto else None
+        self._als[code] = hebel or str(code)
+        return self._als[code]
+
+    def _knopf(self, kennung, unten):
+        gedrueckt = self.zustand["gedrueckt"]
+        (gedrueckt.add if unten else gedrueckt.discard)(kennung)
+        if self.bei_achse:
+            self.bei_achse(self, f"knopf:{kennung}", unten)
+
     def _mithoeren(self):
         import select
 
@@ -340,19 +373,6 @@ class Lenkrad:
         # Ein eingelegter Gang zählt schon vor dem ersten Ereignis, löst aber keine Aktion aus.
         gedrueckt = self.zustand["gedrueckt"] = {str(c) for c in d.active_keys()}
 
-        als = {}  # Unter welcher Kennung ein Knopf gedrückt wurde, so heißt er auch beim Loslassen.
-
-        def kennung_von(code, unten):
-            if not unten:
-                return als.pop(code, str(code))
-            hebel = {300: "hebel_vor", 301: "hebel_zurueck"}.get(code) if self.schaltung and self.schaltung.auto else None
-            als[code] = hebel or str(code)
-            return als[code]
-
-        def knopf(kennung, unten):
-            (gedrueckt.add if unten else gedrueckt.discard)(kennung)
-            if self.bei_achse:
-                self.bei_achse(self, f"knopf:{kennung}", unten)
         try:
             for code, name in rolle.items():
                 if code in grenzen:
@@ -366,11 +386,11 @@ class Lenkrad:
                     elif ev.type == e.EV_ABS and ev.code in kreuz:
                         name = kreuz[ev.code]
                         for alt in [k for k in gedrueckt if k.startswith(name)]:
-                            knopf(alt, False)
+                            self._knopf(alt, False)
                         if ev.value:
-                            knopf(f"{name}{ev.value:+d}", True)
+                            self._knopf(f"{name}{ev.value:+d}", True)
                     elif ev.type == e.EV_KEY and ev.value in (0, 1):
-                        knopf(kennung_von(ev.code, ev.value), bool(ev.value))
+                        self._knopf(self._kennung(ev.code, ev.value), bool(ev.value))
         except OSError:
             pass
         finally:

@@ -4,10 +4,8 @@ import json
 import logging
 import os
 import re
-import select
 import struct
 import subprocess
-import sys
 import threading
 import time
 
@@ -17,6 +15,7 @@ from .tastenlicht import vergroebern
 from .tastenplan import EVDEV_ZU_LICHT
 from .name import KENNUNG
 from .sprache import ENGLISCH, tr
+from .system import OHNE_FENSTER, WINDOWS, hilfsprozess
 
 log = logging.getLogger(KENNUNG)
 EFFEKTORDNER = os.path.join(ORDNER, "effekte")
@@ -274,12 +273,47 @@ def eingabeknoten(tastatur):
             if os.path.realpath(o).startswith(wurzel)]
 
 
+class Rohr:
+    """Liest die Ausgabe eines Prozesses mit einer Frist. Unter Windows kann select das nicht, deshalb liest ein Thread vor."""
+
+    def __init__(self, strom):
+        self._strom, self._daten, self._ende = strom, bytearray(), False
+        self.bereit = False  # Ob sich der Prozess schon gemeldet hat
+        self._bedingung = threading.Condition()
+        threading.Thread(target=self._fuellen, name="rohr", daemon=True).start()
+
+    def _fuellen(self):
+        while not self._ende:
+            try:
+                stueck = os.read(self._strom.fileno(), 65536)
+            except (OSError, ValueError):
+                stueck = b""
+            with self._bedingung:
+                self._daten += stueck
+                self._ende = not stueck
+                self._bedingung.notify_all()
+
+    def lesen(self, anzahl, frist):
+        with self._bedingung:
+            while len(self._daten) < anzahl:
+                rest = frist - time.monotonic()
+                if self._ende:
+                    raise EOFError
+                if rest <= 0:
+                    raise TimeoutError
+                self._bedingung.wait(rest)
+            teil = bytes(self._daten[:anzahl])
+            del self._daten[:anzahl]
+        return teil
+
+
 class Laeufer:
     """Startet den Effektprozess, reicht Tastendrücke weiter und schickt die Bilder ans Gerät."""
 
     BILDER = 30          # je Sekunde, höchstens
     RUHIG = 5            # je Sekunde, wenn sich nichts bewegt
     GEDULD = 2.0         # Sekunden, die ein Bild dauern darf
+    STARTFRIST = 20.0    # So lange darf der Prozess zum Starten brauchen, ein Virenscanner kann ihn aufhalten.
 
     def __init__(self, bei_bild=None, bei_fehler=None):
         self.bei_bild, self.bei_fehler = bei_bild, bei_fehler
@@ -309,8 +343,9 @@ class Laeufer:
         self._gesendet, self._pause = {}, False
         self._ende = threading.Event()
         umgebung = {**os.environ, "PYTHONPATH": os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "PYTHONIOENCODING": "utf-8"}
-        self._prozess = subprocess.Popen([sys.executable, "-m", "keytrid.effektprozess"], stdin=subprocess.PIPE,
-                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=umgebung, bufsize=0)
+        self._prozess = subprocess.Popen(hilfsprozess("effektprozess"), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                         stderr=subprocess.PIPE, env=umgebung, bufsize=0, **OHNE_FENSTER)
+        self._prozess.rohr = Rohr(self._prozess.stdout)
         self._code_schicken()
         threading.Thread(target=self._mitlesen, args=(self._prozess,), daemon=True).start()
         threading.Thread(target=self._tippen, args=(self._ende,), name="tippen", daemon=True).start()
@@ -361,31 +396,22 @@ class Laeufer:
         for zeile in p.stderr:
             self.ausgabe = (self.ausgabe + zeile.decode("utf-8", "replace"))[-4000:]
 
-    def _lesen(self, p, anzahl, frist):
-        teile = b""
-        while len(teile) < anzahl:
-            rest = frist - time.monotonic()
-            if rest <= 0 or not select.select([p.stdout], [], [], rest)[0]:
-                raise TimeoutError
-            stueck = os.read(p.stdout.fileno(), anzahl - len(teile))
-            if not stueck:
-                raise EOFError
-            teile += stueck
-        return teile
-
     def _holen(self, p):
         """Nächstes Bild oder None, wenn stattdessen ein Fehler kam."""
+        if not p.rohr.bereit:
+            p.rohr.lesen(1, time.monotonic() + self.STARTFRIST)  # Ein R, sobald der Prozess läuft
+            p.rohr.bereit = True
         self._schicken(b"b\n")
         frist = time.monotonic() + self.GEDULD
         while True:
-            art = self._lesen(p, 1, frist)
+            art = p.rohr.lesen(1, frist)
             if art == b"E":
-                laenge = struct.unpack(">I", self._lesen(p, 4, frist))[0]
-                f = json.loads(self._lesen(p, laenge, frist))
+                laenge = struct.unpack(">I", p.rohr.lesen(4, frist))[0]
+                f = json.loads(p.rohr.lesen(laenge, frist))
                 self._melden(f["text"], f["zeile"])
                 continue  # Nach einem Fehler beim Laden kommt trotzdem noch ein Bild.
-            anzahl = struct.unpack(">H", self._lesen(p, 2, frist))[0]
-            roh = self._lesen(p, 4 * anzahl, frist)
+            anzahl = struct.unpack(">H", p.rohr.lesen(2, frist))[0]
+            roh = p.rohr.lesen(4 * anzahl, frist)
             return {roh[i]: (roh[i + 1], roh[i + 2], roh[i + 3]) for i in range(0, len(roh), 4)}
 
     def _melden(self, text, zeile=None):
@@ -447,8 +473,20 @@ class Laeufer:
 
     # Tastendrücke -------------------------------------------------------------------------
 
+    def _getippt(self, taste, unten):
+        code = EVDEV_ZU_LICHT.get(taste)
+        if code:
+            self.druck(code, unten)
+
     def _tippen(self, ende):
         """Liest mit, welche Taste gedrückt wird. Nichts davon wird gespeichert."""
+        if WINDOWS:
+            from .windows.tippen import mitlesen
+            if self.tastatur is not None:
+                mitlesen(self.tastatur.hid.endpunkt.pid, self._getippt, ende)
+            return
+        import select
+
         import evdev
         offen = {}
         while not ende.is_set():
@@ -470,9 +508,8 @@ class Laeufer:
                 bereit = select.select(list(offen), [], [], 0.5)[0]
                 for fd in bereit:
                     for e in offen[fd].read():
-                        code = EVDEV_ZU_LICHT.get(e.code) if e.type == 1 and e.value in (0, 1) else None
-                        if code:
-                            self.druck(code, bool(e.value))
+                        if e.type == 1 and e.value in (0, 1):
+                            self._getippt(e.code, bool(e.value))
             except OSError:
                 for d in offen.values():
                     d.close()

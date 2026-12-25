@@ -9,6 +9,7 @@ import os
 import struct
 import time
 
+from . import codes
 from .geraete import EFFEKT_NR, GERAETEFUNKTION, MEDIEN, MODIFIER, RATE_ALT, effekt_bytes
 from .hidpp import F_PROFILE, HidppFehler, NichtErreichbar
 from .konfig import ORDNER
@@ -35,7 +36,6 @@ def gueltig(roh):
 
 def aktion_zu_speicher(aktion):
     """Vier Bytes für den Gerätespeicher oder None, wenn das nur die App kann."""
-    from evdev import ecodes as e
     typ = aktion["typ"]
     if typ == "aus":
         return b"\x80\x00\xff\xff"
@@ -52,7 +52,7 @@ def aktion_zu_speicher(aktion):
             return None  # Der Speicher kennt nur eine Taste mit Umschalttasten.
         if not rest:
             return bytes((0x80, 2, mods, 0))
-        code = e.ecodes.get(rest[0])
+        code = codes.ecodes.get(rest[0])
         nr = HID_ZU_EVDEV.find(bytes((code,))) if code and code < 256 else -1
         return bytes((0x80, 2, mods, nr)) if nr > 0 else None
     return None

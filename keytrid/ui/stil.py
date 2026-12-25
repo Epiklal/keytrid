@@ -6,6 +6,10 @@ import weakref
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QPalette
 from ..sprache import tr
+from ..system import WINDOWS
+
+SCHRIFT, SCHRIFT_ZAHL = ("Segoe UI", "Segoe UI") if WINDOWS else ("Noto Sans", "Noto Sans Display")
+SCHRIFT_CODE = "Consolas" if WINDOWS else "Hack"
 
 # Diese Farben werden an Ort und Stelle geändert, deshalb gilt ein Wechsel sofort überall.
 GRUND, FLAECHE, FLAECHE2, LINIE, MATT, LEISE, TEXT = (QColor() for _ in range(7))
@@ -130,7 +134,7 @@ def faerben(widget, vorlage):
 
 
 def schrift(groesse, gewicht=400, zahl=False):
-    f = QFont("Noto Sans Display" if zahl else "Noto Sans")
+    f = QFont(SCHRIFT_ZAHL if zahl else SCHRIFT)
     f.setPixelSize(groesse)
     f.setWeight(QFont.Weight(gewicht))
     return f
@@ -143,7 +147,7 @@ def mischen(a, b, anteil):
 def css():
     a = AKZENT.name()
     return f"""
-    * {{ font-family: 'Noto Sans'; font-size: 14px; color: {TEXT.name()}; }}
+    * {{ font-family: '{SCHRIFT}'; font-size: 14px; color: {TEXT.name()}; }}
     QMainWindow, #flaeche, QDialog, QScrollArea, #rolle {{ background: {GRUND.name()}; border: 0; }}
     #leiste {{ background: {FLAECHE.name()}; border: 0; }}
     QLabel {{ background: transparent; }}

@@ -11,6 +11,10 @@ import struct
 from . import lenkrad, zugriff
 from .hidpp import F_FEATURE_SET, F_FIRMWARE, Hidpp, HidppFehler, LOGITECH, NichtErreichbar, kandidaten
 from .name import NAME, VERSION
+from .system import WINDOWS
+
+if WINDOWS:
+    from .windows import diagnose as unter_windows
 
 BLUETOOTH = 0x0005
 VERSTECKT = 0xE0  # veraltet, versteckt oder nur für den Hersteller
@@ -30,6 +34,8 @@ def _fehlertext(fehler):
 
 
 def system():
+    if WINDOWS:
+        return unter_windows.system()
     try:
         verteilung = platform.freedesktop_os_release().get("PRETTY_NAME", "Linux")
     except OSError:
@@ -47,6 +53,8 @@ def system():
 
 def angeschlossen(wurzel="/sys"):
     """Alles von Logitech, auch was die App nicht kennt, mit dem Treiber, den Linux dafür nimmt."""
+    if WINDOWS:
+        return unter_windows.angeschlossen()
     treiber, funk = {}, set()
     for ordner in sorted(glob.glob(f"{wurzel}/bus/hid/devices/*")):
         try:
@@ -109,6 +117,8 @@ def hidpp_geraet(ep, index, g=None):
 
 
 def rad(g):
+    if WINDOWS:
+        return unter_windows.rad(g)
     zeilen = [g.name, f"  {LOGITECH:04x}:{g.pid:04x}"]
     name, modul = g.treiber_im_system()
     fassung = _datei(f"/sys/module/{modul}/version") if modul else ""
@@ -135,7 +145,7 @@ def bericht(z):
     teile = [system(), ["Connected Logitech devices:", *(f"  {x}" for x in angeschlossen() or ["none"])]]
     for pfad, pid, _name in kandidaten():
         if pfad not in z._endpunkte:
-            teile.append([f"Not opened: {LOGITECH:04x}:{pid:04x}", f"  {'no permission' if not os.access(pfad, os.R_OK | os.W_OK) else 'busy or just connected'}"])
+            teile.append([f"Not opened: {LOGITECH:04x}:{pid:04x}", f"  {'no permission' if not WINDOWS and not os.access(pfad, os.R_OK | os.W_OK) else 'busy or just connected'}"])
     for ep in list(z._endpunkte.values()):
         for index in ep.plaetze:
             teile.append(hidpp_geraet(ep, index, z._bekannt.get((ep.pfad, index))))

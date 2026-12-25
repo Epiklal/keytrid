@@ -193,7 +193,7 @@ class Effektseite(QWidget):
         self.meldung = beschriftung("", "leise", True)
         self.ausgabe = QPlainTextEdit(readOnly=True)
         self.ausgabe.setFixedHeight(64)
-        stil.faerben(self.ausgabe, lambda: f"font-family: Hack, monospace; font-size: 12px; color: {stil.LEISE.name()}; background: {stil.GRUND.name()};"
+        stil.faerben(self.ausgabe, lambda: f"font-family: {stil.SCHRIFT_CODE}, monospace; font-size: 12px; color: {stil.LEISE.name()}; background: {stil.GRUND.name()};"
                                    f" border: 1px solid {stil.LINIE.name()}; border-radius: 8px;")
         fuss = zeile(self.start, knopf(tr("Hilfe"), klick=lambda: Hilfe(self).show()), self.meldung, abstand=10)
         fuss.setStretch(2, 1)
