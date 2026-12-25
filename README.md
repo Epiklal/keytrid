@@ -24,7 +24,7 @@ app and can be put on any button or key.
 Mice and keyboards with onboard memory can also store DPI, buttons and lighting themselves. Keytrid makes a backup of the old memory
 before it writes and reads the result back.
 
-![Effects page with Python code](docs/effects.png)
+![Effects page: rainbow, wave, fire and Matrix on the keyboard, reacting to key presses](docs/effects.gif)
 
 ## Tested devices
 

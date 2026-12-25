@@ -24,7 +24,7 @@ in der App auf und legst sie auf eine beliebige Taste.
 Mäuse und Tastaturen mit eigenem Speicher können DPI, Tasten und Licht auch selbst behalten. Vor dem Schreiben sichert Keytrid den alten Speicher, danach liest es
 das Ergebnis zurück.
 
-![Effekte mit Python-Code](docs/effects.png)
+![Effektseite: Regenbogen, Welle, Feuer und Matrix auf der Tastatur, mit Reaktion auf Tastendrücke](docs/effects.gif)
 
 ## Getestete Geräte
 
