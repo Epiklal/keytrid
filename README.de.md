@@ -28,8 +28,8 @@ das Ergebnis zurück.
 
 ## Getestete Geräte
 
-Getestet habe ich Keytrid an einer G502 Lightspeed, einer G915, einem G935 und einem G25, alles unter Linux. Die Windows-Version ist neu. Bisher lief sie nur in
-Wine, dort haben G502, G915 und G935 auf Abfragen geantwortet, das Lenkrad war nachgebaut.
+Getestet habe ich Keytrid an einer G502 Lightspeed, einer G915, einem G935 und einem G25, alles unter Linux. Die Windows-Version ist neu. Jeder Build startet,
+installiert und entfernt sie auf einem Windows-Rechner ohne Geräte. Mit Geräten lief sie nur in Wine: G502, G915 und G935 haben auf Abfragen geantwortet, das Lenkrad war nachgebaut.
 
 Andere Geräte erkennt Keytrid an den Funktionen, die sie über HID++ 2.0 melden. Viele sollten also gehen, prüfen konnte ich sie aber nur mit nachgebauten Geräten.
 Lenkwinkel und Kraft von Lenkrädern kommen vom Kernel-Treiber `hid-logitech`. Für Dämpfung, Feder und Reibung braucht es

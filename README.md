@@ -28,8 +28,8 @@ before it writes and reads the result back.
 
 ## Tested devices
 
-I have tested Keytrid on a G502 Lightspeed, a G915, a G935 and a G25, all of them on Linux. The Windows version is new. So far it has only run in Wine, with the
-G502, G915 and G935 answering queries and a simulated steering wheel.
+I have tested Keytrid on a G502 Lightspeed, a G915, a G935 and a G25, all of them on Linux. The Windows version is new. Every build starts,
+installs and removes it on a Windows machine without devices. With devices it has only run in Wine: the G502, G915 and G935 answered queries, the steering wheel was simulated.
 
 Other devices are detected by the features they report over HID++ 2.0, so many of them should work, but I could only check them with simulated devices. The
 steering range and force of wheels come from the kernel driver `hid-logitech`. Damping, spring and friction need
