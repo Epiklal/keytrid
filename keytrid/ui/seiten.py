@@ -2,16 +2,17 @@
 import copy
 import math
 
-from PySide6.QtCore import QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QPainter
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QInputDialog, QMessageBox, QScrollArea, QSizePolicy, QStackedWidget,
+    QApplication, QFrame, QGridLayout, QHBoxLayout, QInputDialog, QMessageBox, QScrollArea, QSizePolicy, QStackedWidget,
     QVBoxLayout, QWidget,
 )
 
 from .. import aktionen, konfig as konfigmodul, zugriff
 from ..geraete import EFFEKT_NAME, STANDARD_LICHT
-from ..name import NAME, VERSION
+from ..lenkrad import NEUER_TREIBER
+from ..name import NAME, PROJEKT, VERSION
 from . import bilder, stil
 from .aktionsfeld import FUER_GTASTEN, FUER_LENKRAD, FUER_MAUS, AktionsEditor, Belegungsliste
 from .elemente import Akku, Auswahl, Equalizer, Farbwahl, Regler, Schalter, Weltkachel, Zahlfeld, beschriftung, knopf, leeren
@@ -955,6 +956,7 @@ class Lenkradseite(Geraeteseite):
     def __init__(self, modell, schluessel):
         super().__init__(modell, schluessel)
         self.groesster, self._laedt = self.info.get("groesster", 900), False
+        self.akku.hide()  # Lenkräder haben keinen, sonst bleibt vor dem Treiber eine Lücke.
         self.bild.setMinimumSize(320, 320)
         self.grad = beschriftung("0°")
         self.grad.setStyleSheet("font-family: 'Noto Sans Display'; font-size: 34px; font-weight: 300;")
@@ -1018,6 +1020,8 @@ class Lenkradseite(Geraeteseite):
                 regler.bewegt.connect(lambda w, n=name: self._stufe(n, w))
                 self.stufen[name] = regler, zahl
                 teile += [zeile(beschriftung(text, "abschnitt"), beschriftung(erklaerung, "leise"), None, zahl), regler]
+        treiber = self._treiberzeilen()
+        teile += treiber
         if "pedale" in self.kann:
             teile += [zeile(self.pedale, beschriftung(tr("Gas und Bremse als eine Achse, für sehr alte Spiele")), None)]
         self.mausdreh, self.motorkraft = Schalter(name=tr("Mit der Maus drehen")), Regler(10, 60, 25, schritt=5, name=tr("Stärke des Motors"))
@@ -1035,7 +1039,7 @@ class Lenkradseite(Geraeteseite):
                       beschriftung(tr("Zum Testen: Fass das Rad links im Bild an und zieh, dann dreht der Motor das echte Rad mit. Nimm vorher die Hände weg "
                                       "und halt Kabel fern. Loslassen stoppt den Motor."), "leise", True),
                       zeile(beschriftung(tr("Stärke des Motors")), None, self.motorzahl), self.motorkraft]
-        if len(teile) == 1:
+        if len(teile) == 1 + len(treiber):
             teile += [beschriftung(tr("Der Treiber bietet für dieses Lenkrad keine Einstellungen an. Die Anzeige links funktioniert trotzdem."), "leise", True)]
         self.felder = QWidget()
         self.felder.setLayout(spalte(*teile, None, abstand=14))
@@ -1084,6 +1088,24 @@ class Lenkradseite(Geraeteseite):
         l.setStretch(1, 1)
         l.setContentsMargins(0, 28, 28, 24)
         self.setLayout(l)
+
+    def _treiberzeilen(self):
+        """Sagt, was dem Treiber fehlt. Wie er heißt, steht oben neben dem Namen des Lenkrads."""
+        t = self.info.get("treiber") or {}
+        stand, neuer = t.get("stand"), t.get("neuer")
+        if stand in (None, "", "neu"):
+            return []
+        if stand == "fremd":
+            text = tr("Linux hat für dieses Lenkrad keinen passenden Treiber geladen.") + (" " + tr("new-lg4ff unterstützt es.") if neuer else "")
+        elif neuer:
+            text = (tr("Regler für Feder, Dämpfung und Reibung gibt es nur mit dem Treiber new-lg4ff.") if t["reibung"] else
+                    tr("Regler für Feder und Dämpfung gibt es nur mit dem Treiber new-lg4ff."))
+        else:
+            text = tr("Regler für Feder, Dämpfung und Reibung gibt es für dieses Lenkrad nicht, new-lg4ff unterstützt es nicht.")
+        zeilen = [beschriftung(tr("Treiber"), "abschnitt"), beschriftung(text, "leise", True)]
+        if neuer:
+            zeilen.append(zeile(knopf(tr("new-lg4ff auf GitHub ansehen"), klick=lambda: QDesktopServices.openUrl(QUrl(NEUER_TREIBER))), None))
+        return zeilen
 
     # Mit der Maus drehen
 
@@ -1197,7 +1219,9 @@ class Lenkradseite(Geraeteseite):
 
     def auffrischen(self):
         super().auffrischen()
-        z = self.m.zustand(self.key)
+        z, treiber = self.m.zustand(self.key), (self.info.get("treiber") or {}).get("name")
+        if treiber and self.m.verbunden(self.key):
+            self.status.setText(tr("Treiber: {}").format(treiber))
         self.felder.setEnabled(bool(z))
         self.zugriff.setVisible(bool(z) and not z.get("zugriff"))
         self._laedt = True
@@ -1404,6 +1428,10 @@ class Einstellungen(QWidget):
         self.geraeteliste = QVBoxLayout()
         self.geraeteliste.setSpacing(0)
         self.fremde = beschriftung("", "leise", True)
+        self.diagnose = knopf(tr("Diagnosebericht kopieren"), klick=self._diagnose)
+        self._diagnoseuhr = QTimer(self, singleShot=True, interval=3000)
+        self._diagnoseuhr.timeout.connect(lambda: self.diagnose.setText(tr("Diagnosebericht kopieren")))
+        modell.z.diagnose_fertig.connect(self._diagnose_fertig)
         self._stand = None
 
         def eintrag(schalter, titel, text):
@@ -1426,6 +1454,9 @@ class Einstellungen(QWidget):
                          "von selbst an und danach wieder aus."), "leise", True),
             self.profile, zeile(knopf(tr("Neues Profil"), klick=self._neu), None),
             Kasten(QVBoxLayout()), beschriftung(tr("Geräte"), "abschnitt"), self.geraeteliste, self.fremde,
+            beschriftung(tr("Ein Gerät fehlt oder macht nicht, was es soll? Der Diagnosebericht nennt Modell, USB-Kennung, HID++-Funktionen und Treiber "
+                            "deiner Logitech-Geräte, aber keine Seriennummern. Kopier ihn und füg ihn auf GitHub in deine Meldung ein."), "leise", True),
+            zeile(self.diagnose, knopf(tr("Problem auf GitHub melden"), "flach", lambda: QDesktopServices.openUrl(QUrl(PROJEKT + "/issues/new"))), None),
             Kasten(QVBoxLayout()), beschriftung(tr("Zusammen mit Solaar und Piper"), "abschnitt"),
             beschriftung(tr("Solaar schreibt beim Aufwachen eines Geräts eigene Werte. {} merkt das und stellt dein Profil wieder her. "
                             "Piper ändert den Speicher im Gerät, der gilt nur, wenn {} nicht steuert.").format(NAME, NAME), "leise", True),
@@ -1436,6 +1467,22 @@ class Einstellungen(QWidget):
         aussen.setContentsMargins(36, 28, 28, 24)
         aussen.setStretch(0, 1)
         self.setLayout(aussen)
+
+    def _diagnose(self):
+        self._diagnoseuhr.stop()
+        self.diagnose.setEnabled(False)
+        self.diagnose.setText(tr("Fragt die Geräte ab …"))
+        self.m.z.diagnose_erstellen()
+
+    def _diagnose_fertig(self, text):
+        self.diagnose.setEnabled(True)
+        if text:
+            QApplication.clipboard().setText(text)
+            self.diagnose.setText(tr("Kopiert"))
+            self._diagnoseuhr.start()
+        else:
+            self.diagnose.setText(tr("Diagnosebericht kopieren"))
+            self.m.z.meldung.emit(tr("Der Diagnosebericht ließ sich nicht erstellen."))
 
     def _sprache(self, wahl):
         self.m.konfig.app["sprache"] = wahl

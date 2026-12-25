@@ -14,7 +14,7 @@ import time
 
 from PySide6.QtCore import QObject, Signal
 
-from . import aktionen, desktop, lenkrad, speicher, spiele
+from . import aktionen, desktop, diagnose, lenkrad, speicher, spiele
 from .effekte import Laeufer, Sammlung
 from .geraete import Headset, Tastatur, erkennen
 from .name import KENNUNG
@@ -91,6 +91,7 @@ class Zentrale(QObject):
     spiel = Signal(str)                # Profil für das laufende Programm, leer = keins mehr
     gespeichert = Signal(str, str)     # Gerät, Ergebnis als Satz
     uebernommen = Signal(list, list)   # Arten, bei denen es geklappt hat, und Fehlertexte
+    diagnose_fertig = Signal(str)      # Bericht als Text, leer bei einem Fehler
 
     DUNKEL = {"quelle": "app", "zonen": {"primaer": {"effekt": "aus"}, "logo": {"effekt": "aus"}}}
     SUCHTAKT = 3.0
@@ -339,6 +340,16 @@ class Zentrale(QObject):
                 self.zustand_neu.emit(art)
             self.uebernommen.emit(gut, fehler)
         self.arbeiter.auftrag("uebernehmen", lauf)
+
+    def diagnose_erstellen(self):
+        """Fragt alle Geräte für den Diagnosebericht ab. Schlafende Geräte kosten dabei je eine halbe Sekunde."""
+        def lauf():
+            text = ""
+            try:
+                text = diagnose.bericht(self)
+            finally:
+                self.diagnose_fertig.emit(text)
+        self.arbeiter.auftrag("diagnose", lauf)
 
     # Onboard-Speicher ----------------------------------------------------------------
 

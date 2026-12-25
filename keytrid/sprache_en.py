@@ -170,6 +170,13 @@ TEXTE = {
     "Gas und Bremse als eine Achse, für sehr alte Spiele": "Throttle and brake as one axis, for very old games",
     "Der Treiber bietet für dieses Lenkrad keine Einstellungen an. Die Anzeige links funktioniert trotzdem.":
         "The driver offers no settings for this wheel. The display on the left still works.",
+    "Treiber": "Driver", "Treiber: {}": "Driver: {}",
+    "Linux hat für dieses Lenkrad keinen passenden Treiber geladen.": "Linux has not loaded a suitable driver for this wheel.",
+    "new-lg4ff unterstützt es.": "new-lg4ff supports it.", "new-lg4ff auf GitHub ansehen": "View new-lg4ff on GitHub",
+    "Regler für Feder, Dämpfung und Reibung gibt es nur mit dem Treiber new-lg4ff.": "Spring, damping and friction can only be set with the new-lg4ff driver.",
+    "Regler für Feder und Dämpfung gibt es nur mit dem Treiber new-lg4ff.": "Spring and damping can only be set with the new-lg4ff driver.",
+    "Regler für Feder, Dämpfung und Reibung gibt es für dieses Lenkrad nicht, new-lg4ff unterstützt es nicht.":
+        "Spring, damping and friction cannot be set for this wheel, new-lg4ff does not support it.",
     "Rückwärtsgang-Hilfe": "Reverse gear helper", "1. und 2. Gang": "Gears 1 and 2", "Vor schaltet hoch": "Forward shifts up", "Zurück schaltet hoch": "Back shifts up",
     "Für ausgeleierte Schaltungen: Hebel kurz nach unten drücken, dann in den 6. Gang ziehen. Das zählt auch dann als Rückwärtsgang, wenn der Kontakt "
     "unterwegs abreißt.":
@@ -203,6 +210,12 @@ TEXTE = {
     "{} beenden": "Quit {}", "„{}“ lässt sich von außen nicht erkennen.": "“{}” cannot be detected from outside.", "Profil umbenennen": "Rename profile",
     "Profil löschen": "Delete profile", "Umbenennen": "Rename", "Geht an mit": "Switches on with", "Verknüpfung entfernen": "Remove link",
     "Spiel hinzufügen": "Add game", "aktiv": "active", "verbunden": "connected", "nicht verbunden": "not connected", "Vergessen": "Forget",
+    "Diagnosebericht kopieren": "Copy diagnostic report", "Fragt die Geräte ab …": "Asking the devices …", "Kopiert": "Copied",
+    "Problem auf GitHub melden": "Report a problem on GitHub", "Der Diagnosebericht ließ sich nicht erstellen.": "The diagnostic report could not be created.",
+    "Ein Gerät fehlt oder macht nicht, was es soll? Der Diagnosebericht nennt Modell, USB-Kennung, HID++-Funktionen und Treiber deiner Logitech-Geräte, "
+    "aber keine Seriennummern. Kopier ihn und füg ihn auf GitHub in deine Meldung ein.":
+        "Is a device missing or not doing what it should? The diagnostic report lists model, USB ID, HID++ features and driver of your Logitech devices, but no "
+        "serial numbers. Copy it and paste it into your issue on GitHub.",
     "Angeschlossen, aber nicht einstellbar: ": "Connected, but not adjustable: ", "Sprache": "Language", "Neu starten": "Restart",
     "nach {} ms": "after {} ms", "In {} speichern": "Save to {}", "Version {}": "Version {}",
     "Die neue Sprache gilt nach einem Neustart der App.": "The new language applies after restarting the app.",

@@ -47,6 +47,10 @@ ROLLEN = {0xC299: {
 }}
 # Diese drei gibt es nur mit dem erweiterten Treiber new-lg4ff, sie gelten von 0 bis 100.
 STUFEN = {"feder": "spring_level", "daempfung": "damper_level", "reibung": "friction_level"}
+DATEIEN = ("range", "gain", "autocenter", "combine_pedals", *STUFEN.values())
+NEUER_TREIBER = "https://github.com/berarma/new-lg4ff"
+OHNE_NEUEN = {0xC262, 0xC26E, 0xC268, 0xC272}  # Diese Räder sprechen HID++, new-lg4ff kennt sie nicht.
+MIT_REIBUNG = {0xC298, 0xC299, 0xC29A, 0xC29B}  # Reibung bietet new-lg4ff nur für diese an.
 
 
 def finden(wurzel="/sys/class/input"):
@@ -71,7 +75,7 @@ class Lenkrad:
     hid, zonen, speicher_lesbar = None, {}, False
 
     def __init__(self, pid, ordner, knoten):
-        self.name = f"Logitech {MODELLE[pid][0]}"
+        self.pid, self.name = pid, f"Logitech {MODELLE[pid][0]}"
         self.kurz, self.groesster, self.pedale = MODELLE[pid]
         self.steigend, self.rollen = pid in STEIGEND, ROLLEN.get(pid, {})
         self.knopfnamen = {}  # Kennung -> Name, in der Reihenfolge der Liste
@@ -106,6 +110,23 @@ class Lenkrad:
             raise HidppFehler(-2, tr("Für diese Einstellung fehlt noch der Zugriff")) from fehler
         except OSError as fehler:
             raise NichtErreichbar(str(fehler)) from fehler
+
+    def treiber_im_system(self):
+        """Name des Treibers und seines Moduls, wie Linux sie nennt. Leer, wenn es keinen gibt."""
+        pfade = (os.path.join(self.ordner, "driver"), os.path.join(self.ordner, "driver", "module"))
+        return tuple(os.path.basename(os.path.realpath(p)) if os.path.exists(p) else "" for p in pfade)
+
+    def treiber(self):
+        """Welcher Treiber das Rad bedient: „neu“ ist new-lg4ff, „kern“ der einfache aus dem Kernel."""
+        name, modul = self.treiber_im_system()
+        # new-lg4ff meldet sich als hid_logitech_new. Seine Regler verraten ihn auch unter anderem Namen.
+        if modul == "hid_logitech_new" or any(self._pfad(datei) for datei in STUFEN.values()):
+            return {"stand": "neu", "name": "new-lg4ff"}
+        if name == "logitech":
+            return {"stand": "kern", "name": "hid-logitech"}
+        if name == "logitech-hidpp-device":
+            return {"stand": "hidpp", "name": "hid-logitech-hidpp"}
+        return {"stand": "fremd" if name else "", "name": name}
 
     # Einrichten ----------------------------------------------------------------------
 
@@ -153,7 +174,8 @@ class Lenkrad:
 
     def steckbrief(self):
         return {"art": self.art, "name": self.name, "kurz": self.kurz, "kann": sorted(self.kann), "groesster": self.groesster,
-                "knopfnamen": self.knopfnamen, "rollen": self.rollen, "nummern": self.nummern}
+                "knopfnamen": self.knopfnamen, "rollen": self.rollen, "nummern": self.nummern,
+                "treiber": {**self.treiber(), "neuer": self.pid not in OHNE_NEUEN, "reibung": self.pid in MIT_REIBUNG}}
 
     def _knoepfe_benennen(self):
         from evdev import ecodes as e
@@ -184,7 +206,7 @@ class Lenkrad:
             z["versatz"] = info.min / ((info.max - info.min) or 1) * z["winkel"]  # Ohne Verschiebung fängt die Achse bei 0 an.
         for name in STUFEN.keys() & self.kann:
             z[name] = self._lesen(STUFEN[name]) or 0
-        z["zugriff"] = all(os.access(p, os.W_OK) for p in map(self._pfad, ("range", "gain", "autocenter", "combine_pedals", *STUFEN.values())) if p)
+        z["zugriff"] = all(os.access(p, os.W_OK) for p in map(self._pfad, DATEIEN) if p)
         z["akku"], z["software"] = None, False
 
     def akku(self):

@@ -2,3 +2,4 @@
 NAME = "Keytrid"
 KENNUNG = "keytrid"  # Paket, Befehl, Symbol und Ordner
 VERSION = "0.9.0"
+PROJEKT = "https://github.com/Epiklal/keytrid"
