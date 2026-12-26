@@ -219,18 +219,6 @@ TEXTE = {
     "Angeschlossen, aber nicht einstellbar: ": "Connected, but not adjustable: ", "Sprache": "Language", "Neu starten": "Restart",
     "nach {} ms": "after {} ms", "In {} speichern": "Save to {}", "Version {}": "Version {}",
     "Die neue Sprache gilt nach einem Neustart der App.": "The new language applies after restarting the app.",
-}
-
-# Labels on the drawn keyboard for the US layout, by light code
-BESCHRIFTUNG = {
-    50: "`", 42: "-", 43: "=", 25: "Y", 44: "[", 45: "]", 48: ";", 49: "'", 47: "\\", 97: "\\", 26: "Z", 53: "/", 67: "PrtSc", 68: "ScrLk", 70: "Ins",
-    71: "Home", 72: "PgUp", 73: "Del", 74: "End", 75: "PgDn", 104: "Ctrl", 108: "Ctrl", 110: "Alt", 98: "Menu", 96: ".",
-}
-# Key names in effect code
-TASTENNAMEN = {
-    39: "BACKSPACE", 41: "SPACE", 54: "CAPS LOCK", 105: "SHIFT", 109: "RIGHT SHIFT", 104: "CTRL", 108: "RIGHT CTRL", 106: "ALT", 110: "RIGHT ALT", 107: "SUPER",
-    76: "RIGHT", 77: "LEFT", 78: "DOWN", 79: "UP", 67: "PRINT", 68: "SCROLL LOCK", 69: "PAUSE", 70: "INSERT", 71: "HOME", 72: "PAGE UP", 73: "DELETE",
-    74: "END", 75: "PAGE DOWN", 98: "MENU", 96: "NUM .", 97: "ISO", 153: "BRIGHTNESS", 158: "PREVIOUS", 155: "PLAY", 157: "NEXT", 156: "MUTE",
     # Windows
     "Win rechts": "Right Win", "Befehl, zum Beispiel: notepad": "Command, for example: notepad",
     "Die Software von Logitech läuft noch": "Logitech's software is still running",
@@ -247,6 +235,18 @@ TASTENNAMEN = {
         "To move the wheel, games on Windows need Logitech's driver. None is set up for this wheel here. Steering range, centering and buttons work "
         "without it.",
     "Die Sicherung für den Motor startet nicht": "The safety process for the motor does not start",
+}
+
+# Labels on the drawn keyboard for the US layout, by light code
+BESCHRIFTUNG = {
+    50: "`", 42: "-", 43: "=", 25: "Y", 44: "[", 45: "]", 48: ";", 49: "'", 47: "\\", 97: "\\", 26: "Z", 53: "/", 67: "PrtSc", 68: "ScrLk", 70: "Ins",
+    71: "Home", 72: "PgUp", 73: "Del", 74: "End", 75: "PgDn", 104: "Ctrl", 108: "Ctrl", 110: "Alt", 98: "Menu", 96: ".",
+}
+# Key names in effect code
+TASTENNAMEN = {
+    39: "BACKSPACE", 41: "SPACE", 54: "CAPS LOCK", 105: "SHIFT", 109: "RIGHT SHIFT", 104: "CTRL", 108: "RIGHT CTRL", 106: "ALT", 110: "RIGHT ALT", 107: "SUPER",
+    76: "RIGHT", 77: "LEFT", 78: "DOWN", 79: "UP", 67: "PRINT", 68: "SCROLL LOCK", 69: "PAUSE", 70: "INSERT", 71: "HOME", 72: "PAGE UP", 73: "DELETE",
+    74: "END", 75: "PAGE DOWN", 98: "MENU", 96: "NUM .", 97: "ISO", 153: "BRIGHTNESS", 158: "PREVIOUS", 155: "PLAY", 157: "NEXT", 156: "MUTE",
 }
 # evdev names, everything else reads fine as it is
 EVDEV_NAMEN = {
