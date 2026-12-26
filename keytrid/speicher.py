@@ -5,17 +5,20 @@ bleibt Byte für Byte, wie es war. Vor jedem Schreiben wird das alte Profil gesi
 danach wird gelesen und verglichen.
 """
 import glob
+import logging
 import os
 import struct
 import time
 
 from . import codes
 from .geraete import EFFEKT_NR, GERAETEFUNKTION, MEDIEN, MODIFIER, RATE_ALT, effekt_bytes
-from .hidpp import F_PROFILE, HidppFehler, NichtErreichbar
+from .hidpp import F_PROFILE, HidppFehler
 from .konfig import ORDNER
+from .name import KENNUNG
 from .tastenplan import HID_ZU_EVDEV
 from .sprache import tr
 
+log = logging.getLogger(KENNUNG)
 SICHERUNG = os.path.join(ORDNER, "sicherung")
 FUNKTION_NR = {"scroll_links": 1, "scroll_rechts": 2, "dpi_hoch": 3, "dpi_runter": 4, "dpi_runde": 5, "dpi_shift": 7, "akku": 12}
 assert all(GERAETEFUNKTION[nr] == typ for typ, nr in FUNKTION_NR.items())
@@ -170,11 +173,22 @@ class Speicher:
             self._schreiben(sektor, neu)
             if self.lesen(sektor) == neu:
                 return pfad
-        except NichtErreichbar:
-            pass
+        except HidppFehler as f:  # Auch wenn das Gerät selbst einen Fehler meldet, kann schon ein Teil geschrieben sein.
+            log.warning("Profil %s schreiben: %s", sektor, f)
         time.sleep(0.3)
-        self._schreiben(sektor, alt)
-        raise HidppFehler(4, tr("Schreiben fehlgeschlagen, das alte Profil ist wiederhergestellt"))
+        try:
+            self._schreiben(sektor, alt)
+        except HidppFehler as f:
+            log.warning("Profil %s zurückschreiben: %s", sektor, f)
+        if self._steht(sektor, alt):
+            raise HidppFehler(4, tr("Schreiben fehlgeschlagen, das alte Profil ist wiederhergestellt"))
+        raise HidppFehler(4, tr("Schreiben fehlgeschlagen, das alte Profil steht vielleicht nicht mehr im Gerät. Hol es unter „Frühere Profile“ zurück."))
+
+    def _steht(self, sektor, daten):
+        try:
+            return self.lesen(sektor) == daten
+        except HidppFehler:
+            return False
 
 
 def sichern(schluessel, sektor, daten):

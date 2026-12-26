@@ -49,6 +49,8 @@ TEXTE = {
     "Licht einzelner Tasten": "Lighting of individual keys", "Licht": "Lighting", "Diesen Speicher kennt die App nicht": "The app does not know this memory layout",
     "Das Profil ist ungültig und wurde nicht geschrieben": "The profile is invalid and was not written",
     "Schreiben fehlgeschlagen, das alte Profil ist wiederhergestellt": "Writing failed, the old profile has been restored",
+    "Schreiben fehlgeschlagen, das alte Profil steht vielleicht nicht mehr im Gerät. Hol es unter „Frühere Profile“ zurück.":
+        "Writing failed, the old profile may no longer be on the device. Restore it under \"Earlier profiles\".",
     "Die Sicherung ließ sich nicht anlegen": "The backup could not be created",
     "Liest den Speicher …": "Reading the memory …", "Speichern": "Save", "Zurückholen": "Restore", "Frühere Profile": "Earlier profiles",
     "Vor jedem Speichern legt die App eine Sicherung an.": "The app makes a backup before every save.",
