@@ -69,6 +69,9 @@ Lenkrad-Werte in `/sys`. Nach `./install.sh` bietet die App das selbst an, sobal
 Die Schnittstellen, über die normales Tippen läuft, lässt sie aus. Effekte, die auf Tippen reagieren, brauchen sie aber. Deshalb fragt die App, bevor sie eine
 zweite Regel anlegt. Danach kann jedes Programm, das du startest, mitlesen, was du auf einer Logitech-Tastatur tippst.
 
+Bei Tastaturen, die über Bluetooth oder einen Unifying-Empfänger verbunden sind, kommen Tippen und Einstellungen über denselben Kanal. Dort reicht zum Mitlesen
+schon die erste Regel.
+
 Effekte mit Python-Code laufen mit deinen Benutzerrechten. Füge nur Code ein, dem du vertraust.
 
 ## Einen Effekt schreiben

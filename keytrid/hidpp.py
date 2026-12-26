@@ -93,9 +93,9 @@ def kandidaten():
             continue
         if bytes((0x85, LANG)) not in beschreibung:
             continue
-        # Der Kernel legt für Funkgeräte zusätzlich virtuelle Knoten an. Die
-        # laufen über denselben Empfänger, der hier schon dabei ist.
-        if "logitech-djdevice" in os.path.realpath(f"{sys}/device/driver") or 0x4000 <= pid < 0x5000:
+        # Der Kernel legt für Funkgeräte zusätzlich virtuelle Knoten unter dem Empfänger
+        # an. Die laufen über denselben Empfänger, der hier schon dabei ist.
+        if ":046D:" in os.path.dirname(os.path.realpath(f"{sys}/device")):
             continue
         treffer.append((f"/dev/{os.path.basename(sys)}", pid, info.get("HID_NAME", "")))
     return treffer

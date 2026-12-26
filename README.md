@@ -69,6 +69,9 @@ wheel settings in `/sys`. With `./install.sh` the app offers to set this up when
 It leaves out the interfaces that carry normal typing. Effects that react to typing need them, so the app asks before it adds a second rule. After that,
 every program you start can read what you type on a Logitech keyboard.
 
+Keyboards connected over Bluetooth or a Unifying receiver send typing and settings through the same channel. For those, the first rule is already enough to read
+what you type.
+
 Effects with Python code run with your user rights. Only paste code you trust.
 
 ## Writing an effect
