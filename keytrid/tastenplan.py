@@ -108,19 +108,28 @@ class Plan:
         self.schluessel = (numblock, gtasten, rund, baenke)
         self.numblock, self.gtasten, self.baenke = numblock, gtasten, baenke
         self.tasten = [t for t in TASTEN if t[0] < 180 and (numblock or not 80 <= t[0] <= 96)]
-        for i in range(gtasten):  # Ab der sechsten G-Taste kommt eine zweite Spalte dazu.
-            spalte, reihe = divmod(i, 5)
-            self.tasten.append((180 + i, -1.3 - 1.05 * spalte, 1.25 + reihe, 1, 1, f"G{i + 1}"))
+        # Bis fünf G-Tasten stehen in einer Spalte links. Hat eine Tastatur mehr (G910), stehen
+        # G6 bis G9 in einer Reihe über F1 bis F4, links daneben M1 bis MR.
+        self.oben_reihe = gtasten > 5
+        for i in range(gtasten):
+            if i < 5:
+                self.tasten.append((180 + i, -1.3, 1.25 + i, 1, 1, f"G{i + 1}"))
+            else:
+                self.tasten.append((180 + i, 2 + (i - 5), -1.3, 1, 1, f"G{i + 1}"))
+        if self.oben_reihe:
+            self.m_orte, self.m_y = (("M1", -1.05), ("M2", -0.2), ("M3", 0.65), ("MR", 1.5)), -0.8
+        else:
+            self.m_orte, self.m_y = (("M1", 2.4), ("M2", 3.3), ("M3", 4.2), ("MR", 5.1)), -0.72
         if not rund:
             self.rund = []
         elif numblock:
             self.rund = RUND
         else:
             self.rund = [RUND[0]] + [(c, 15.4 + i * 0.84, -0.72) for i, (c, _x, _y) in enumerate(RUND[1:])]
-        self.links = -0.25 if not gtasten else -1.55 if gtasten <= 5 else -2.6
-        self.oben, self.hoch = -1.28, 7.74
+        self.links = -0.25 if not gtasten else -1.55 if gtasten <= 5 else -1.7
+        self.oben, self.hoch = (-1.6, 8.06) if self.oben_reihe else (-1.28, 7.74)
         self.breit = (22.85 if numblock else 18.55) - self.links
-        self.logo = LOGO_ORT if gtasten else (0.45, -0.72)
+        self.logo = (11.0, -0.8) if self.oben_reihe else LOGO_ORT if gtasten else (0.45, -0.72)
         codes = {t[0] for t in self.tasten} | {r[0] for r in self.rund}
         self.gruppen = {n: [c for c in g if c in codes] for n, g in GRUPPEN.items() if n not in (tr("Alle"), tr("G-Tasten"))}
         self.gruppen = {n: g for n, g in self.gruppen.items() if g}
