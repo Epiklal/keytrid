@@ -111,7 +111,6 @@ def kasten(x, y, b, h, rund):
 
 # Tastatur ------------------------------------------------------------------------
 
-M_ORTE = (("M1", 2.4), ("M2", 3.3), ("M3", 4.2), ("MR", 5.1))
 MODUS_ORTE = (7.05, 7.95, 8.85)
 
 
@@ -184,7 +183,7 @@ class TastaturZeichner:
         if bank and text and plan.baenke:
             p.setFont(stil.schrift(max(6, round(0.27 * u)), 700))
             p.setPen(QColor("white"))
-            p.drawText(f(dict(M_ORTE)[bank] - 0.5, -1.22, 1, 1), Qt.AlignmentFlag.AlignCenter, bank)
+            p.drawText(f(dict(plan.m_orte)[bank] - 0.5, plan.m_y - 0.5, 1, 1), Qt.AlignmentFlag.AlignCenter, bank)
 
         # Rand und Beschriftung liegen als Schablone vor und werden nur noch eingefärbt.
         raender, schriften = [], []
@@ -245,8 +244,8 @@ class TastaturZeichner:
             q.drawRoundedRect(f(plan.links, plan.oben, plan.breit, plan.hoch).adjusted(1, 1, -1, -1), 0.4 * u, 0.4 * u)
             q.setPen(Qt.PenStyle.NoPen)
             q.setBrush(FLAECHE)
-            for name, x in M_ORTE if plan.baenke else ():
-                kreis(q, x, -0.72)
+            for name, x in plan.m_orte if plan.baenke else ():
+                kreis(q, x, plan.m_y)
             for x in MODUS_ORTE:
                 kreis(q, x, -0.72)
             for _code, x, y in plan.rund:
@@ -256,8 +255,8 @@ class TastaturZeichner:
             if text and plan.baenke:
                 q.setFont(stil.schrift(max(6, round(0.25 * u)), 700))
                 q.setPen(QColor("#8b8f96"))
-                for name, x in M_ORTE:
-                    q.drawText(f(x - 0.5, -1.22, 1, 1), Qt.AlignmentFlag.AlignCenter, name)
+                for name, x in plan.m_orte:
+                    q.drawText(f(x - 0.5, plan.m_y - 0.5, 1, 1), Qt.AlignmentFlag.AlignCenter, name)
 
         def kappe(x, y, w, h):
             return f(x, y, w, h).adjusted(0.07 * u, 0.07 * u, -0.07 * u, -0.07 * u)
