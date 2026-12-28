@@ -13,6 +13,7 @@ Requires:       python3dist(pyside6) >= 6.6
 Requires:       python3dist(evdev)
 Recommends:     libnotify
 Recommends:     polkit
+Recommends:     pipewire-utils
 
 %description
 Keytrid changes the lighting, buttons, DPI steps, equalizer and steering range

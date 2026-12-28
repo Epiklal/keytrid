@@ -8,6 +8,7 @@ from .hidpp import (
     F_PROFILE, F_RGB, F_SMARTSHIFT, F_TASTEN_SPERREN, F_TASTENLICHT, F_TASTENLICHT_ALT, LANG, SEHR_LANG, HidppFehler, NichtErreichbar,
 )
 
+from . import raumklang
 from .tastenlicht import pakete, pakete_alt
 from .tastenplan import HID_ZU_EVDEV, LOGO, TASTEN
 from .sprache import tr
@@ -746,6 +747,7 @@ class Headset(Geraet):
     def __init__(self, hid, name, schluessel):
         super().__init__(hid, name, schluessel)
         self._licht_app, self._seit, self._nachgefasst = False, 0.0, True
+        self.raum = raumklang.fuer(hid.endpunkt.pid)
 
     def licht_uebernehmen(self, an):
         super().licht_uebernehmen(an)
@@ -775,10 +777,13 @@ class Headset(Geraet):
             self.kann.add("nebenton")
         if self.hid.kann(F_ADC):
             self.kann.add("autoaus")
+        if raumklang.moeglich() and raumklang.headset_ausgang(self.hid.endpunkt.pid):
+            self.kann.add("raumklang")
         self.lesen()
 
     def lesen(self):
         super().lesen()
+        self.zustand["raumklang"] = self.raum.laeuft()
         if "nebenton" in self.kann:
             self.zustand["nebenton"] = self.hid.ruf(F_NEBENTON, 0)[0]
         if "autoaus" in self.kann:
@@ -800,6 +805,10 @@ class Headset(Geraet):
         self.hid.ruf(F_EQUALIZER, 3, 2, struct.pack(f">{len(werte)}b", *werte))
         self.zustand["eq"] = werte
 
+    def raumklang(self, an):
+        """Virtuelles 7.1: das Headset bekommt Stereo, PipeWire rechnet die Richtungen."""
+        self.zustand["raumklang"] = self.raum.setzen(an, self.hid.endpunkt.pid, f"{self.kurz} 7.1 Raumklang")
+
     def anwenden(self, werte):
         super().anwenden(werte)
         for name in ("nebenton", "autoaus"):
@@ -807,6 +816,12 @@ class Headset(Geraet):
                 getattr(self, name)(werte[name])
         if "eq" in werte and "eq" in self.kann and werte["eq"] != self.zustand.get("eq"):
             self.equalizer(werte["eq"])
+        if "raumklang" in self.kann:
+            self.raumklang(bool(werte.get("raumklang")))
+
+    def loslassen(self, werte):
+        self.raum.setzen(False, None, "")
+        super().loslassen(werte)
 
     def stimmt_noch(self, werte):
         # Ob Solaar nach dem Einschalten das Licht verstellt hat, lässt sich nicht
@@ -814,6 +829,8 @@ class Headset(Geraet):
         if not self._nachgefasst and time.monotonic() - self._seit > 4:
             self._nachgefasst = True
             return False
+        if "raumklang" in self.kann and bool(werte.get("raumklang")) != self.raum.laeuft():
+            return False  # Der Raumklang ist abgestürzt oder PipeWire wurde neu gestartet.
         return True
 
 
