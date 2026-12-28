@@ -7,3 +7,16 @@ Copyright: 2026 Epiklal
 License: GPL-3.0-or-later
  On Debian systems the full text of the GNU General Public License version 3
  is in /usr/share/common-licenses/GPL-3.
+
+Files: keytrid/daten/hrir-71.wav
+Copyright: 1994, Bill Gardner <billg@media.mit.edu>
+ 1994, Keith Martin <kdm@media.mit.edu>
+ 1994, MIT Media Lab Machine Listening Group
+License: mit-kemar
+ This data is Copyright 1994 by the MIT Media Laboratory.  It is
+ provided free with no restrictions on use, provided the authors
+ are cited when the data is used in any research or commercial
+ application.
+ .
+ Keytrid's file holds seven directions of the KEMAR measurements
+ (normal pinna), resampled to 48 kHz with paket/hrir-erzeugen.py.

@@ -832,11 +832,17 @@ class Headsetseite(Geraeteseite):
         self.nebenton = Regler(0, 100, 0, name=tr("Nebenton"))
         self.nebenton.bewegt.connect(lambda w: self._wert("nebenton", w))
         self.nebenton_zahl = beschriftung("", "wert")
+        self.raumschalter = Schalter(name=tr("7.1-Raumklang"))
+        self.raumschalter.geschaltet.connect(lambda an: self._wert("raumklang", an))
         self.auto = Auswahl([(0, tr("Nie")), (5, "5 min"), (10, "10 min"), (15, "15 min"), (30, "30 min"), (60, tr("1 Std"))])
         self.auto.gewaehlt.connect(lambda w: self._wert("autoaus", w))
         teile = []
         if "eq" in self.kann:
             teile += [zeile(self.vorlagen, None), self.eq]
+        if "raumklang" in self.kann:
+            teile += [zeile(beschriftung(tr("7.1-Raumklang"), "abschnitt"), None, self.raumschalter),
+                      beschriftung(tr("Spiele und Filme mit 7.1-Ton klingen räumlich. Das Headset bekommt Stereo, "
+                                      "die Richtungen rechnet PipeWire auf dem PC, wie G HUB unter Windows."), "leise", True)]
         if "nebenton" in self.kann:
             teile += [zeile(beschriftung(tr("Nebenton"), "abschnitt"), None, self.nebenton_zahl),
                       beschriftung(tr("Wie laut du dich selbst über das Mikrofon hörst."), "leise"), self.nebenton]
@@ -883,6 +889,7 @@ class Headsetseite(Geraeteseite):
         werte = werte if len(werte) == len(self.freq) else [0] * len(self.freq)
         self.eq.setzen(werte, z.get("eq_freq"), z.get("eq_bereich"))
         self.vorlagen.setzen(next((n for n in KLANG if klangkurve(n, self.freq) == list(werte)), None))
+        self.raumschalter.setzen(z.get("raumklang", w.get("raumklang", False)))
         self.nebenton.setzen(z.get("nebenton", w.get("nebenton", 0)))
         self.nebenton_zahl.setText(tr("Aus") if not self.nebenton.wert() else f"{self.nebenton.wert()} %")
         self.auto.setzen(z.get("autoaus", w.get("autoaus")))

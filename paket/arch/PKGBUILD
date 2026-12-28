@@ -10,7 +10,8 @@ license=('GPL-3.0-or-later')
 depends=('python>=3.10' 'pyside6>=6.6' 'python-evdev' 'ttf-font')
 optdepends=('libnotify: messages outside KDE Plasma'
             'polkit: setting up access to devices from within the app'
-            'qt6-wayland: native rendering on Wayland')
+            'qt6-wayland: native rendering on Wayland'
+            'pipewire: 7.1 surround for headsets')
 install=keytrid.install
 
 package() {

@@ -137,6 +137,9 @@ TEXTE = {
     "Spielmodus": "Game mode", "Einstellbar, wenn die App Licht oder G-Tasten steuert.": "Adjustable while the app controls the lighting or the G keys.",
     "Störende Tasten beim Spielen sperren": "Block keys that get in the way while gaming", "Effekte & Code": "Effects & code",
     "Das Headset ist aus. Schalte es ein, dann erscheint es hier von selbst.": "The headset is off. Switch it on and it shows up here by itself.",
+    "7.1-Raumklang": "7.1 surround",
+    "Spiele und Filme mit 7.1-Ton klingen räumlich. Das Headset bekommt Stereo, die Richtungen rechnet PipeWire auf dem PC, wie G HUB unter Windows.":
+        "Games and films with 7.1 sound get a sense of direction. The headset receives stereo; PipeWire on the PC works out the directions, as G HUB does on Windows.",
     "Nebenton": "Sidetone", "Nie": "Never", "1 Std": "1 h", "Wie laut du dich selbst über das Mikrofon hörst.": "How loudly you hear yourself through the microphone.",
     "Automatisch ausschalten": "Switch off automatically", "Klang": "Sound",
     "Dieses Gerät zeigt nur seinen Akkustand, einstellen lässt sich hier nichts.": "This device only shows its battery level, there is nothing to adjust here.",
