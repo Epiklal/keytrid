@@ -574,6 +574,7 @@ class Tastatur(Geraet):
         self.achtet = False      # Das Gerät wartet gerade darauf, dass wieder jemand tippt
         self.eigen = None        # Name des eigenen Effekts, der gerade läuft
         self.bei_effekt = None   # Startet den eigenen Effekt, None beendet ihn
+        self.bei_schlafzeit = None  # Wird nach einer neuen Abschaltzeit aufgerufen
         self.lampen = set()
 
     def einrichten(self):
@@ -742,6 +743,8 @@ class Tastatur(Geraet):
         schlaf = schlaf_sekunden(minuten)
         self.hid.ruf(F_RGB, 7, 1, *alt[1:3], *struct.pack(">HH", min(ruhe, schlaf // 2), schlaf))
         self.zustand["schlafzeit"] = schlaf_minuten(self._ruhezeiten()[1])
+        if self.bei_schlafzeit:
+            self.bei_schlafzeit()
 
     def auf_aufwachen_achten(self):
         self.hid.ruf(F_RGB, 5, *self.RGB_RUHE)
