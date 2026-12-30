@@ -435,7 +435,9 @@ class Zentrale(QObject):
             if aktiv() and not g.achtet:
                 log.info("Tastatur meldet Ruhe")
                 g.auf_aufwachen_achten()
-                self.arbeiter.auftrag(schlaf, schlafen, g.ruhezeit())
+                warten = g.ruhezeit()
+                if warten is not None:  # Bei „Nie“ bleibt das Licht an.
+                    self.arbeiter.auftrag(schlaf, schlafen, warten)
 
         def wecken():
             if aktiv() and g.achtet:

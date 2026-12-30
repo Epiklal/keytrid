@@ -377,6 +377,26 @@ class Geraeteseite(QWidget):
         from .speicherdialog import SpeicherDialog
         SpeicherDialog(self, self.m, self.key).exec()
 
+    def schlaf_kasten(self, hinweis):
+        """Auswahl, nach wie vielen Minuten ohne Benutzung das Gerät ausgeht, oder nie."""
+        self.schlaf = Auswahl([(0, tr("Nie")), (1, "1 min"), (2, "2 min"), (5, "5 min"), (10, "10 min"),
+                               (15, "15 min"), (30, "30 min"), (60, tr("1 Std"))])
+        self.schlaf.gewaehlt.connect(self._schlafzeit)
+        self.k_schlaf = Kasten(spalte(beschriftung(tr("Ausschalten nach"), "abschnitt"), zeile(self.schlaf, None),
+                                      beschriftung(hinweis, "leise", True), abstand=4))
+        self.k_schlaf.setVisible("schlafzeit" in self.kann)
+        return self.k_schlaf
+
+    def _schlafzeit(self, minuten):
+        self.m.setzen(self.key, schlafzeit=minuten)
+        self.m.z.tun(self.key, "schlafzeit", lambda g: g.schlafzeit(minuten))
+
+    def schlaf_auffrischen(self):
+        if hasattr(self, "schlaf"):
+            z, w = self.m.zustand(self.key), self.m.werte(self.key)
+            self.schlaf.setzen(w.get("schlafzeit", z.get("schlafzeit")))
+            self.k_schlaf.setEnabled(bool(z))
+
     def optionen_dazu(self):
         self.optionen = Optionentafel(self.m, self.key) if "optionen" in self.kann else None
         if self.optionen:
@@ -470,6 +490,12 @@ class Mausseite(Geraeteseite):
         self.licht = Lichttafel(modell, schluessel) if "licht" in self.kann else None
         if self.licht:
             self.seite("licht", tr("Licht"), self.licht)
+        schlaf = self.schlaf_kasten(tr("So lange ohne Bewegung, dann geht die Maus aus. Eine Bewegung weckt sie wieder. "
+                                       "Die Maus übernimmt die Zeit mit „Im Gerät speichern“."))
+        if self.licht:
+            self.licht.extra.addWidget(schlaf)
+        else:
+            e.layout().insertWidget(e.layout().count() - 1, schlaf)
         self.optionen_dazu()
 
         rechts = spalte(zeile(self.reiter, None), self.stapel, abstand=18)
@@ -584,6 +610,7 @@ class Mausseite(Geraeteseite):
         self.editor.setzen(self._knopfname(self.wahl), w.get("knoepfe", {}).get(str(self.wahl)), z.get("vorgabe", {}).get(self.wahl))
         if self.licht:
             self.licht.auffrischen()
+        self.schlaf_auffrischen()
 
     def gedrueckt(self, name, unten):
         if name.isdigit():
@@ -681,6 +708,8 @@ class Tastaturseite(Geraeteseite):
         self.k_hell = Kasten(spalte(beschriftung(tr("Helligkeit der Tastatur"), "leise"), self.hell, abstand=4))
         self.k_hell.setVisible("helligkeit" in self.kann)
         self.licht.extra.addWidget(self.k_hell)
+        self.licht.extra.addWidget(self.schlaf_kasten(
+            tr("So lange ohne Tastendruck, dann gehen Licht und Tastatur aus. Ein Tastendruck weckt sie wieder.")))
         gruppen = QGridLayout()
         gruppen.setSpacing(8)
         for i, (name, codes) in enumerate(self.bild.plan.gruppen.items()):
@@ -791,6 +820,7 @@ class Tastaturseite(Geraeteseite):
         self.licht.auffrischen()
         self.k_gruppen.setVisible(einzeln and self.licht.zone != "logo")
         self.hell.setzen(min(range(len(HELLIGKEITEN)), key=lambda i: abs(HELLIGKEITEN[i] - stand)))
+        self.schlaf_auffrischen()
         if self.gtasten:
             self.gtasten.auffrischen()
         self.spiel.setzen(w.get("spielmodus", False))

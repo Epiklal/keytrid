@@ -89,6 +89,20 @@ def licht_aus_speicher(roh):
 
 # Abtastraten: früher Millisekunden je Bericht, bei neueren Mäusen ein Index
 RATE_ALT = {1: 1000, 2: 500, 3: 333, 4: 250, 5: 200, 6: 167, 7: 143, 8: 125}
+# Sekunden bis zum Abschalten. Mehr als 0xFFFE geht nicht, 0xFFFF heißt „Vorgabe des Geräts“.
+# Gut 18 Stunden gelten in der App als „Nie“.
+SCHLAF_NIE = 0xFFFE
+
+
+def schlaf_minuten(sekunden):
+    """Minuten für die Auswahl, 0 für „Nie“, None, wenn das Gerät seine eigene Zeit nimmt."""
+    if sekunden == 0xFFFF:
+        return None
+    return 0 if sekunden >= SCHLAF_NIE else max(1, sekunden // 60)
+
+
+def schlaf_sekunden(minuten):
+    return SCHLAF_NIE if minuten == 0 else minuten * 60
 RATE_NEU = (125, 250, 500, 1000, 2000, 4000, 8000)
 ZONENORT = {1: ("primaer", tr("Hauptlicht")), 2: ("logo", "Logo"), 3: ("links", tr("Links")), 4: ("rechts", tr("Rechts")), 5: ("rundum", tr("Rundum"))}
 
@@ -158,6 +172,9 @@ class Geraet:
             self.zustand["rate"] = self.rate()
         for o in self.zustand.get("optionen", ()):
             o["wert"] = self.option(o["id"])
+
+    def schlafzeit(self, minuten):
+        """Ohne Einstellung zur Laufzeit gilt die Zeit erst, wenn sie im Profil steht."""
 
     # Akku ------------------------------------------------------------------------
 
@@ -457,6 +474,8 @@ class Maus(Geraet):
             super_kann.add("knoepfe")
         super().einrichten()
         self.kann |= super_kann
+        if self.speicher_lesbar:
+            self.kann.add("schlafzeit")  # Nur über das Profil im Speicher, eine Einstellung zur Laufzeit hat die Maus nicht.
         self.lesen()
 
     def lesen(self):
@@ -474,6 +493,7 @@ class Maus(Geraet):
             belegung = {n + 1: aktion_aus_speicher(roh[n * 4:n * 4 + 4]) for n in range(len(roh) // 4)}
             self.zustand["vorgabe"] = {n: a for n, a in belegung.items() if a}
             self._speicher_licht(sektor, ("primaer", "logo"))
+            self.zustand["schlafzeit"] = schlaf_minuten(struct.unpack("<H", self.speicher_lesen(sektor, 30, 2))[0])
 
     # Empfindlichkeit
 
@@ -550,6 +570,7 @@ class Tastatur(Geraet):
     def __init__(self, hid, name, schluessel):
         super().__init__(hid, name, schluessel)
         self.ruht = False        # Licht ist wegen Nichtbenutzung aus
+        self.schlaf_live = False  # Abschaltzeit lässt sich zur Laufzeit setzen, nicht nur im Profil
         self.achtet = False      # Das Gerät wartet gerade darauf, dass wieder jemand tippt
         self.eigen = None        # Name des eigenen Effekts, der gerade läuft
         self.bei_effekt = None   # Startet den eigenen Effekt, None beendet ihn
@@ -568,6 +589,15 @@ class Tastatur(Geraet):
             self.zustand["helligkeit_max"] = struct.unpack(">H", self.hid.ruf(F_HELLIGKEIT, 0)[:2])[0]
         if self.hid.kann(F_TASTEN_SPERREN):
             self.kann.add("sperren")
+        self.schlaf_live = False
+        if self.hid.kann(F_RGB):
+            try:
+                self._ruhezeiten()
+                self.schlaf_live = True
+            except HidppFehler:
+                pass
+        if self.schlaf_live or self.speicher_lesbar:
+            self.kann.add("schlafzeit")
         self.lesen()
 
     def _lampen_lesen(self):
@@ -593,8 +623,12 @@ class Tastatur(Geraet):
         super().lesen()
         if "helligkeit" in self.kann:
             self.helligkeit()
+        if self.schlaf_live:
+            self.zustand["schlafzeit"] = schlaf_minuten(self._ruhezeiten()[1])
         if self.speicher_lesbar:
             sektor = self.onboard_profil()
+            if not self.schlaf_live:
+                self.zustand["schlafzeit"] = schlaf_minuten(struct.unpack("<H", self.speicher_lesen(sektor, 30, 2))[0])
             self._speicher_licht(sektor, ("logo", "primaer"))
             self.zustand["speicherrate"] = RATE_ALT.get(self.speicher_lesen(sektor, 0, 1)[0], 1000)
             roh = self.speicher_lesen(sektor, 32, 4 * self.zustand.get("gtasten", 0))
@@ -688,10 +722,26 @@ class Tastatur(Geraet):
 
     # Ruhe: Bei Stufe 3 schaltet das Gerät sein Licht nicht mehr selbst ab.
 
+    def _ruhezeiten(self):
+        """Sekunden ohne Tastendruck, bis das Gerät Ruhe meldet und bis das Licht ausgeht."""
+        return struct.unpack(">HH", self.hid.ruf(F_RGB, 7, 0)[3:7])
+
     def ruhezeit(self):
-        """Sekunden vom Ruhe-Ereignis bis zum Abschalten, nach den Zeiten im Gerät."""
-        ruhe, schlaf = struct.unpack(">HH", self.hid.ruf(F_RGB, 7, 0)[3:7])
+        """Sekunden vom Ruhe-Ereignis bis zum Abschalten, nach den Zeiten im Gerät. None bei „Nie“."""
+        ruhe, schlaf = self._ruhezeiten()
+        if schlaf >= SCHLAF_NIE:
+            return None
         return max(0, (schlaf or 300) - (ruhe or 60))
+
+    def schlafzeit(self, minuten):
+        """Aus nach so vielen Minuten ohne Tastendruck, 0 heißt nie. Die Ruhe kommt spätestens nach der halben Zeit."""
+        if not self.schlaf_live:
+            return  # Gilt erst, wenn das Profil im Speicher landet.
+        alt = self.hid.ruf(F_RGB, 7, 0)
+        ruhe = struct.unpack(">H", alt[3:5])[0] or 60
+        schlaf = schlaf_sekunden(minuten)
+        self.hid.ruf(F_RGB, 7, 1, *alt[1:3], *struct.pack(">HH", min(ruhe, schlaf // 2), schlaf))
+        self.zustand["schlafzeit"] = schlaf_minuten(self._ruhezeiten()[1])
 
     def auf_aufwachen_achten(self):
         self.hid.ruf(F_RGB, 5, *self.RGB_RUHE)
@@ -728,6 +778,8 @@ class Tastatur(Geraet):
         self.bank_leuchten(werte.get("bank", "M1") if self.software else None)
         if "helligkeit" in werte and "helligkeit" in self.kann:
             self.helligkeit(werte["helligkeit"])
+        if self.schlaf_live and werte.get("schlafzeit") is not None and werte["schlafzeit"] != self.zustand.get("schlafzeit"):
+            self.schlafzeit(werte["schlafzeit"])
         if "gesperrt" in werte or "spielmodus" in werte:
             self.tasten_sperren(werte.get("gesperrt", []) if werte.get("spielmodus") else [])
 
