@@ -1,4 +1,4 @@
-%{!?pkg_version: %global pkg_version 0.9.0}
+%{!?pkg_version: %global pkg_version 0.10.0}
 Name:           keytrid
 Version:        %{pkg_version}
 Release:        1%{?dist}
@@ -57,5 +57,8 @@ fi
 /usr/lib/modules-load.d/keytrid.conf
 
 %changelog
+* Wed Dec 30 2026 Epiklal <Epiklal@users.noreply.github.com> - 0.10.0-1
+- See https://github.com/Epiklal/keytrid/releases
+
 * Fri Dec 25 2026 Epiklal <Epiklal@users.noreply.github.com> - 0.9.0-1
 - First release

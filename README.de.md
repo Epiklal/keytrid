@@ -13,9 +13,9 @@ Keytrid spricht selbst mit den Geräten und braucht weder ein Konto noch Interne
 
 | Gerät | Einstellungen |
 |---|---|
-| Maus | DPI und DPI-Stufen, Abtastrate, Licht, eine Aktion für jede Taste |
-| Tastatur | Licht je Zone oder je Taste, Effekte, G-Tasten mit drei Belegungen, Spielmodus, der Tasten wie Super sperrt |
-| Headset | Equalizer, Nebenton, Abschaltzeit, Licht, G-Tasten |
+| Maus | DPI und DPI-Stufen, Abtastrate, Licht, Abschaltzeit, eine Aktion für jede Taste |
+| Tastatur | Licht je Zone oder je Taste, Effekte, G-Tasten mit drei Belegungen, Spielmodus, der Tasten wie Super sperrt, Zeit bis das Licht ausgeht |
+| Headset | Equalizer, 7.1-Raumklang über PipeWire, Nebenton, Abschaltzeit, Licht, G-Tasten |
 | Lenkrad | Lenkwinkel, Kraft, Rückstellung, Dämpfung, eine Aktion für jeden Knopf, verrutschte Mitte korrigieren |
 
 Die Einstellungen gehören zu einem Profil. Verknüpfst du ein Profil mit einem Spiel, geht es beim Start des Spiels an und danach wieder aus. Makros nimmst du

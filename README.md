@@ -13,9 +13,9 @@ Keytrid talks to the devices itself and needs neither an account nor an internet
 
 | Device | Settings |
 |---|---|
-| Mouse | DPI and DPI steps, polling rate, lighting, an action for every button |
-| Keyboard | lighting per zone or per key, effects, G keys in three sets, game mode that blocks keys such as Super |
-| Headset | equalizer, sidetone, switch-off time, lighting, G keys |
+| Mouse | DPI and DPI steps, polling rate, lighting, switch-off time, an action for every button |
+| Keyboard | lighting per zone or per key, effects, G keys in three sets, game mode that blocks keys such as Super, time until the lighting goes off |
+| Headset | equalizer, 7.1 surround through PipeWire, sidetone, switch-off time, lighting, G keys |
 | Steering wheel | steering range, force, centering, damping, an action for every button, correcting the center after it has drifted |
 
 Settings belong to a profile. If you link a profile to a game, it switches on when the game starts and off again afterwards. Macros are recorded in the
