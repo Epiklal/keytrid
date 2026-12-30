@@ -709,7 +709,7 @@ class Tastaturseite(Geraeteseite):
         self.k_hell.setVisible("helligkeit" in self.kann)
         self.licht.extra.addWidget(self.k_hell)
         self.licht.extra.addWidget(self.schlaf_kasten(
-            tr("So lange ohne Tastendruck, dann gehen Licht und Tastatur aus. Ein Tastendruck weckt sie wieder.")))
+            tr("So lange ohne Tastendruck, dann geht das Licht aus. Beim nächsten Tastendruck geht es wieder an.")))
         gruppen = QGridLayout()
         gruppen.setSpacing(8)
         for i, (name, codes) in enumerate(self.bild.plan.gruppen.items()):

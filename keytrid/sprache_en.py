@@ -143,8 +143,8 @@ TEXTE = {
     "Nebenton": "Sidetone", "Nie": "Never", "1 Std": "1 h", "Wie laut du dich selbst über das Mikrofon hörst.": "How loudly you hear yourself through the microphone.",
     "Automatisch ausschalten": "Switch off automatically", "Klang": "Sound",
     "Ausschalten nach": "Switch off after", "Ausschalten nach {} min": "Switch off after {} min", "Nie ausschalten": "Never switch off",
-    "So lange ohne Tastendruck, dann gehen Licht und Tastatur aus. Ein Tastendruck weckt sie wieder.":
-        "After this long without a key press, the lighting and keyboard switch off. Press any key to wake it.",
+    "So lange ohne Tastendruck, dann geht das Licht aus. Beim nächsten Tastendruck geht es wieder an.":
+        "After this long without a key press, the lighting goes off. It comes back with the next key press.",
     "So lange ohne Bewegung, dann geht die Maus aus. Eine Bewegung weckt sie wieder. Die Maus übernimmt die Zeit mit „Im Gerät speichern“.":
         "After this long without movement, the mouse switches off. Move it to wake it. The mouse takes the new time once you use \"Save to device\".",
     "Dieses Gerät zeigt nur seinen Akkustand, einstellen lässt sich hier nichts.": "This device only shows its battery level, there is nothing to adjust here.",

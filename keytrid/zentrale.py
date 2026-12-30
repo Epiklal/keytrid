@@ -219,6 +219,7 @@ class Zentrale(QObject):
         g.bei_software = self.ausfuehrer.vorbereiten
         if isinstance(g, Tastatur):
             g.bei_effekt = lambda name: self._effekt(g, name)
+            g.bei_schlafzeit = lambda: self._schlaf_planen(g)
         try:
             g.einrichten()
         except HidppFehler as f:
@@ -418,32 +419,33 @@ class Zentrale(QObject):
             else:
                 self.arbeiter.auftrag("pruefen", self._pruefen, 0.2)
 
+    def _schlaf_planen(self, g):
+        """Plant, wann das Licht einer ruhenden Tastatur ausgeht. Ersetzt den vorigen Plan, auch bei „Nie“."""
+        def schlafen():
+            if self.geraete.get(g.schluessel) is g and g.licht_uebernommen() and g.achtet:
+                log.info("Tastatur ruht, Licht aus")
+                self.laeufer(g.schluessel).pause(True)
+                g.licht_schlafen()
+
+        warten = g.ruhezeit() if g.achtet and not g.ruht else None
+        self.arbeiter.auftrag(f"schlaf-{g.schluessel}", (lambda: None) if warten is None else schlafen, warten or 0)
+
     def _ruhe(self, g, ruhig):
         """Die Tastatur meldet, dass niemand mehr tippt oder wieder jemand tippt."""
-        schlaf, laeufer = f"schlaf-{g.schluessel}", self.laeufer(g.schluessel)
-
         def aktiv():
             return self.geraete.get(g.schluessel) is g and g.licht_uebernommen()
-
-        def schlafen():
-            if aktiv() and g.achtet:
-                log.info("Tastatur ruht, Licht aus")
-                laeufer.pause(True)
-                g.licht_schlafen()
 
         def beginnen():
             if aktiv() and not g.achtet:
                 log.info("Tastatur meldet Ruhe")
                 g.auf_aufwachen_achten()
-                warten = g.ruhezeit()
-                if warten is not None:  # Bei „Nie“ bleibt das Licht an.
-                    self.arbeiter.auftrag(schlaf, schlafen, warten)
+                self._schlaf_planen(g)
 
         def wecken():
             if aktiv() and g.achtet:
                 log.info("Tastatur ist wieder wach")
-                laeufer.pause(False)
-                self.arbeiter.auftrag(schlaf, lambda: None)
+                self.laeufer(g.schluessel).pause(False)
+                self.arbeiter.auftrag(f"schlaf-{g.schluessel}", lambda: None)
                 g.licht_setzen(self.DUNKEL if self.licht_aus else self.konfig.geraet(g.schluessel).get("licht", {}))
 
         # Das Gerät schickt mehrere gleiche Meldungen hintereinander, nur der Wechsel zählt.
