@@ -10,7 +10,7 @@ import os
 import struct
 import time
 
-from .geraete import EFFEKT_NR, GERAETEFUNKTION, MEDIEN, MODIFIER, RATE_ALT, effekt_bytes
+from .geraete import EFFEKT_NR, GERAETEFUNKTION, MEDIEN, MODIFIER, RATE_ALT, effekt_bytes, schlaf_sekunden
 from .hidpp import F_PROFILE, HidppFehler
 from .konfig import ORDNER
 from .name import KENNUNG
@@ -124,6 +124,14 @@ def profil_bauen(alt, art, werte, zustand):
                 nicht.append(tr("Eigener Effekt") if z["effekt"] == "eigen" else tr("Licht einzelner Tasten"))
         if leuchtet:
             drin.append(tr("Licht"))
+    # Bytes 28 bis 31: Sekunden bis Stromsparen und bis zum Abschalten. 0xFFFF heißt, das Gerät nimmt seine eigene Zeit.
+    minuten = werte.get("schlafzeit")
+    if minuten is not None and art in ("maus", "tastatur"):
+        ruhe = struct.unpack("<H", neu[28:30])[0]
+        if minuten:
+            ruhe = min(60 if ruhe == 0xFFFF else ruhe, minuten * 30)
+        neu[28:32] = struct.pack("<HH", ruhe, schlaf_sekunden(minuten))
+        drin.append(tr("Ausschalten nach {} min").format(minuten) if minuten else tr("Nie ausschalten"))
     neu[-2:] = pruefsumme(bytes(neu[:-2]))
     return bytes(neu), drin, nicht
 
