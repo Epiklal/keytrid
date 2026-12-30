@@ -1,7 +1,7 @@
 # Maintainer: Epiklal <https://github.com/Epiklal>
 # Built from the checkout:  cd paket/arch && makepkg -si
 pkgname=keytrid
-pkgver=0.9.0
+pkgver=0.10.0
 pkgrel=1
 pkgdesc="Set up Logitech mice, keyboards, headsets and steering wheels"
 arch=('any')
